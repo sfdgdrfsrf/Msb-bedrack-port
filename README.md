@@ -7,11 +7,11 @@ Independent native LeviLauncher project for Minecraft Bedrock on Android. The go
 ## Included
 - Native LeviLauncher lifecycle and ARM64 packaging.
 - Roblox Luau VM/compiler for .lua and .luau scripts.
-- Optional legacy PUC Lua 5.1 interpreter for .lua51 scripts.
 - Initial Roblox-style API subset: Vector3, CFrame, Color3, Instance, Workspace, Players, and game:GetService.
 - In-game editor through the LeviLauncher mod menu's text configuration and a Run Luau overlay button.
 - Optional BedrockTools runtime ABI bridge for read-only local-player and world-entity snapshots.
-- A separate server-side HMAC-SHA256 request verifier with timestamp, nonce replay protection, payload limits, and an action allowlist (transport/server adapter not yet included).\n- Explicit capability checks that deny world mutation and server execution by default.
+- A separate server-side HMAC-SHA256 request verifier with timestamp, nonce replay protection, payload limits, and an action allowlist (transport/server adapter not yet included).
+- Explicit capability checks that deny world mutation and server execution by default.
 - Host-side unit tests and an in-game Luau smoke-test script.
 
 ## Scripts
