@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <vector>
+#include <utility>
 
 namespace msb::bedrock {
 bool BedrockAdapter::start(){
