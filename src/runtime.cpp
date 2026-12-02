@@ -1,10 +1,9 @@
 #include "runtime.hpp"
-
+#include "roblox/RobloxApi.hpp"
 #include <pl/ModMenu.hpp>
 #include <lua.h>
 #include <lualib.h>
 #include <luacode.h>
-
 #include <android/log.h>
 #include <algorithm>
 #include <cstdlib>
@@ -12,194 +11,72 @@
 #include <fstream>
 #include <string>
 #include <vector>
-
 namespace msb {
 namespace {
-constexpr const char* kTag = "MSB-Bedrock";
-constexpr std::size_t kMaxScriptBytes = 1024 * 1024;
-
-void logInfo(const std::string& text) {
-    __android_log_print(ANDROID_LOG_INFO, kTag, "%s", text.c_str());
-}
-void logError(const std::string& text) {
-    __android_log_print(ANDROID_LOG_ERROR, kTag, "%s", text.c_str());
-}
-
-int safePrint(lua_State* state) {
-    const int count = lua_gettop(state);
-    std::string line;
-    for (int i = 1; i <= count; ++i) {
-        if (i > 1) line += "\t";
-        const char* value = lua_tostring(state, i);
-        line += value ? value : luaL_typename(state, i);
-    }
-    logInfo("[script] " + line);
-    return 0;
-}
-
-void removeGlobal(lua_State* state, const char* name) {
-    lua_pushnil(state);
-    lua_setglobal(state, name);
-}
-
-bool executeScript(const std::filesystem::path& path) {
-    std::ifstream input(path, std::ios::binary);
-    if (!input) {
-        logError("Cannot open script: " + path.string());
-        return false;
-    }
-    input.seekg(0, std::ios::end);
-    const auto length = input.tellg();
-    if (length < 0 || static_cast<std::uint64_t>(length) > kMaxScriptBytes) {
-        logError("Script exceeds 1 MiB limit: " + path.filename().string());
-        return false;
-    }
-    input.seekg(0, std::ios::beg);
-    std::string source(static_cast<std::size_t>(length), '\0');
-    if (!source.empty()) input.read(source.data(), static_cast<std::streamsize>(source.size()));
-
-    lua_State* state = luaL_newstate();
-    if (!state) {
-        logError("Could not allocate Luau VM");
-        return false;
-    }
-
-    // Open standard Luau libraries, then remove host capabilities.
-    // No filesystem, process, package loader, or debug library is exposed.
-    luaL_openlibs(state);
-    removeGlobal(state, "io");
-    removeGlobal(state, "os");
-    removeGlobal(state, "debug");
-    removeGlobal(state, "package");
-    removeGlobal(state, "require");
-    removeGlobal(state, "dofile");
-    removeGlobal(state, "loadfile");
-    removeGlobal(state, "loadstring");
-    removeGlobal(state, "collectgarbage");
-    lua_pushcfunction(state, safePrint);
-    lua_setglobal(state, "print");
-    luaL_sandbox(state);
-
-    std::size_t bytecodeSize = 0;
-    char* bytecode = luau_compile(source.data(), source.size(), nullptr, &bytecodeSize);
-    if (!bytecode || bytecodeSize == 0) {
-        logError("Luau compilation failed: " + path.filename().string());
-        std::free(bytecode);
-        lua_close(state);
-        return false;
-    }
-
-    const int loadResult = luau_load(state, path.filename().string().c_str(), bytecode, bytecodeSize, 0);
-    std::free(bytecode);
-    if (loadResult != 0) {
-        const char* error = lua_tostring(state, -1);
-        logError("Luau load failed (" + path.filename().string() + "): " + (error ? error : "unknown error"));
-        lua_close(state);
-        return false;
-    }
-
-    const int callResult = lua_pcall(state, 0, 0, 0);
-    if (callResult != 0) {
-        const char* error = lua_tostring(state, -1);
-        logError("Script error (" + path.filename().string() + "): " + (error ? error : "unknown error"));
-    } else {
-        logInfo("Executed " + path.filename().string());
-    }
-    lua_close(state);
-    return callResult == 0;
+constexpr const char* kTag="MSB-Bedrock";
+constexpr std::size_t kMaxScriptBytes=1024*1024;
+void logInfo(const std::string&s){__android_log_print(ANDROID_LOG_INFO,kTag,"%s",s.c_str());}
+void logError(const std::string&s){__android_log_print(ANDROID_LOG_ERROR,kTag,"%s",s.c_str());}
+int safePrint(lua_State*L){std::string line;for(int i=1;i<=lua_gettop(L);++i){if(i>1)line+="  ";const char*v=lua_tostring(L,i);line+=v?v:luaL_typename(L,i);}logInfo("[script] "+line);return 0;}
+void removeGlobal(lua_State*L,const char*n){lua_pushnil(L);lua_setglobal(L,n);}
+bool executeLuau(const std::string&source,const std::string&label,const bedrock::PlayerSnapshot&player){
+ lua_State*L=luaL_newstate();if(!L){logError("Luau VM allocation failed");return false;}
+ luaL_openlibs(L);
+ removeGlobal(L,"io");removeGlobal(L,"os");removeGlobal(L,"debug");removeGlobal(L,"package");removeGlobal(L,"require");removeGlobal(L,"dofile");removeGlobal(L,"loadfile");removeGlobal(L,"loadstring");removeGlobal(L,"collectgarbage");
+ lua_pushcfunction(L,safePrint,"print");lua_setglobal(L,"print");
+ rbx::registerApi(L);
+ if(player.available)rbx::updateLocalPlayer(L,player.name.c_str(),player.x,player.y,player.z,player.yaw,player.pitch);
+ luaL_sandbox(L);
+ std::size_t bytecodeSize=0;char*bytecode=luau_compile(source.data(),source.size(),nullptr,&bytecodeSize);
+ if(!bytecode||!bytecodeSize){logError("Luau compile failed: "+label);std::free(bytecode);lua_close(L);return false;}
+ int loaded=luau_load(L,label.c_str(),bytecode,bytecodeSize,0);std::free(bytecode);
+ if(loaded!=0){const char*e=lua_tostring(L,-1);logError("Luau load error: "+std::string(e?e:"unknown"));lua_close(L);return false;}
+ int result=lua_pcall(L,0,0,0);if(result!=0){const char*e=lua_tostring(L,-1);logError("Luau runtime error: "+std::string(e?e:"unknown"));}
+ lua_close(L);return result==0;
 }
 }
-
-Runtime& Runtime::instance() {
-    static Runtime runtime;
-    return runtime;
+Runtime& Runtime::instance(){static Runtime r;return r;}
+void Runtime::publishConsole(const std::string&line){
+ logInfo(line);
+ std::vector<pl::modmenu::DrawCommand> draw;
+ pl::modmenu::DrawCommand title{};title.type=pl::modmenu::DrawCommandType::Text;title.x=20;title.y=80;title.size=18;title.color=0xFFFFFFFF;title.text="MSB Bedrock | "+line;draw.push_back(title);
+ pl::modmenu::submitDrawCommands("runtime",draw);
 }
-
-bool Runtime::load(pl::mod::ModContext& context) {
-    std::lock_guard lock(mMutex);
-    mModId = context.id();
-    mScriptsDir = context.dataDir() / "scripts";
-    std::error_code ec;
-    std::filesystem::create_directories(mScriptsDir, ec);
-    if (ec) {
-        context.logger().error("Could not create scripts directory: {}", ec.message());
-        return false;
-    }
-
-    pl::modmenu::ModuleBuilder("runtime", "MSB Runtime")
-        .description("Runs sandboxed Luau scripts from the mod data/scripts folder.")
-        .modId(mModId)
-        .defaultEnabled(false)
-        .onToggle([this](std::string_view, bool enabled) {
-            std::lock_guard callbackLock(mMutex);
-            mEnabled = enabled;
-            if (enabled) {
-                logInfo("MSB Runtime enabled.");
-                runScripts();
-            } else {
-                stopScripts();
-                logInfo("MSB Runtime disabled.");
-            }
-        })
-        .registerModule();
-
-    mLoaded = true;
-    context.logger().info("MSB Bedrock loaded. Script directory: {}", mScriptsDir.string());
-    return true;
+bool Runtime::load(pl::mod::ModContext&context){
+ std::lock_guard lock(mMutex);mModId=context.id();mScriptsDir=context.dataDir()/"scripts";
+ std::error_code ec;std::filesystem::create_directories(mScriptsDir,ec);
+ if(ec){context.logger().error("Cannot create scripts directory: {}",ec.message());return false;}
+ const bool adapterReady=mBedrock.start();
+ pl::modmenu::ModuleBuilder("runtime","MSB Runtime")
+  .description("Roblox-style Luau runtime, editor, and local-player adapter.")
+  .modId(mModId).defaultEnabled(false)
+  .config("editor_source","Luau editor",pl::modmenu::ConfigType::Text,mEditorSource)
+  .onConfigChanged([this](std::string_view,std::string_view key,std::string_view value){if(key=="editor_source"){std::lock_guard g(mMutex);mEditorSource=std::string(value);}})
+  .onToggle([this](std::string_view,bool enabled){std::lock_guard g(mMutex);mEnabled=enabled;if(enabled){publishConsole("Runtime enabled");runScripts();}else{stopScripts();publishConsole("Runtime disabled");}})
+  .registerModule();
+ pl::modmenu::ButtonBuilder("run_editor","Run Luau editor")
+  .moduleId("runtime").modId(mModId).label("Run Luau").behavior(pl::modmenu::ButtonBehavior::Click)
+  .onEvent([this](std::string_view,pl::modmenu::ButtonEvent event,float){if(event!=pl::modmenu::ButtonEvent::Click)return;std::lock_guard g(mMutex);if(!mPermissions.require(security::Capability::LocalScriptExecution,"run editor source"))return;runSource(mEditorSource,"in-game editor");})
+  .registerButton();
+ mLoaded=true;context.logger().info("MSB Bedrock ready. Scripts: {}. BedrockTools adapter: {}",mScriptsDir.string(),adapterReady?"connected":"not detected");
+ return true;
 }
-
-bool Runtime::runScripts() {
-    std::error_code ec;
-    if (!std::filesystem::exists(mScriptsDir, ec)) {
-        std::filesystem::create_directories(mScriptsDir, ec);
-    }
-    if (ec) {
-        logError("Scripts directory unavailable: " + ec.message());
-        return false;
-    }
-
-    std::vector<std::filesystem::path> scripts;
-    for (const auto& entry : std::filesystem::directory_iterator(mScriptsDir, ec)) {
-        if (ec) break;
-        if (!entry.is_regular_file()) continue;
-        const auto ext = entry.path().extension().string();
-        if (ext == ".lua" || ext == ".luau") scripts.push_back(entry.path());
-    }
-    std::sort(scripts.begin(), scripts.end());
-    logInfo("Found " + std::to_string(scripts.size()) + " Luau scripts");
-    bool allOk = true;
-    for (const auto& script : scripts) allOk = executeScript(script) && allOk;
-    return allOk;
+bool Runtime::runSource(const std::string&source,const std::string&label){
+ if(!mPermissions.require(security::Capability::LocalScriptExecution,label))return false;
+ auto player=mBedrock.localPlayer();const bool ok=executeLuau(source,label,player);
+ publishConsole(std::string(ok?"OK: ":"ERROR: ")+label+(player.available?" | player adapter active":" | BedrockTools adapter unavailable"));return ok;
 }
-
-bool Runtime::enable(pl::mod::ModContext& context) {
-    std::lock_guard lock(mMutex);
-    if (!mLoaded) return false;
-    mEnabled = true;
-    context.logger().info("MSB Runtime enabled.");
-    return runScripts();
+bool Runtime::runScripts(){
+ std::error_code ec;if(!std::filesystem::exists(mScriptsDir,ec))std::filesystem::create_directories(mScriptsDir,ec);
+ if(ec){logError("Script directory unavailable: "+ec.message());return false;}
+ std::vector<std::filesystem::path> files;
+ for(const auto&e:std::filesystem::directory_iterator(mScriptsDir,ec)){if(ec)break;if(!e.is_regular_file())continue;auto ext=e.path().extension().string();if(ext==".lua"||ext==".luau")files.push_back(e.path());}
+ std::sort(files.begin(),files.end());bool ok=true;
+ for(const auto&p:files){std::ifstream in(p,std::ios::binary);if(!in){ok=false;continue;}in.seekg(0,std::ios::end);auto len=in.tellg();if(len<0||static_cast<std::uint64_t>(len)>kMaxScriptBytes){logError("Script too large: "+p.filename().string());ok=false;continue;}in.seekg(0);std::string src(static_cast<std::size_t>(len),'\\0');if(!src.empty())in.read(src.data(),static_cast<std::streamsize>(src.size()));ok=runSource(src,p.filename().string())&&ok;}
+ if(files.empty())publishConsole("No scripts found. Open MSB Runtime and edit Luau editor source.");return ok;
 }
-
-void Runtime::stopScripts() {
-    // Scripts currently execute once in isolated VMs. Persistent callbacks and
-    // scheduler support will be added with the game-event adapter milestone.
-}
-
-bool Runtime::disable(pl::mod::ModContext& context) {
-    std::lock_guard lock(mMutex);
-    mEnabled = false;
-    stopScripts();
-    context.logger().info("MSB Runtime disabled.");
-    return true;
-}
-
-bool Runtime::unload(pl::mod::ModContext& context) {
-    std::lock_guard lock(mMutex);
-    mEnabled = false;
-    stopScripts();
-    pl::modmenu::unregisterModule("runtime");
-    mLoaded = false;
-    context.logger().info("MSB Bedrock unloaded.");
-    return true;
-}
+bool Runtime::enable(pl::mod::ModContext&c){std::lock_guard l(mMutex);if(!mLoaded)return false;mEnabled=true;c.logger().info("MSB Runtime enabled");return runScripts();}
+void Runtime::stopScripts(){/* Scripts execute to completion in isolated VMs; persistent event callbacks are not implemented yet. */}
+bool Runtime::disable(pl::mod::ModContext&c){std::lock_guard l(mMutex);mEnabled=false;stopScripts();c.logger().info("MSB Runtime disabled");return true;}
+bool Runtime::unload(pl::mod::ModContext&c){std::lock_guard l(mMutex);mEnabled=false;stopScripts();mBedrock.stop();pl::modmenu::unregisterButton("run_editor");pl::modmenu::unregisterModule("runtime");mLoaded=false;c.logger().info("MSB Bedrock unloaded");return true;}
 }
