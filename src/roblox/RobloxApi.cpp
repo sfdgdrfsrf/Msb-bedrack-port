@@ -46,11 +46,22 @@ int cframeMul(lua_State*L){lua_getfield(L,1,"Position");auto a=readVector(L,-1);
 int colorNew(lua_State*L){lua_createtable(L,0,3);lua_pushnumber(L,luaL_optnumber(L,1,0));lua_setfield(L,-2,"R");lua_pushnumber(L,luaL_optnumber(L,2,0));lua_setfield(L,-2,"G");lua_pushnumber(L,luaL_optnumber(L,3,0));lua_setfield(L,-2,"B");return 1;}
 int colorRGB(lua_State*L){lua_createtable(L,0,3);lua_pushnumber(L,luaL_checkinteger(L,1)/255.0);lua_setfield(L,-2,"R");lua_pushnumber(L,luaL_checkinteger(L,2)/255.0);lua_setfield(L,-2,"G");lua_pushnumber(L,luaL_checkinteger(L,3)/255.0);lua_setfield(L,-2,"B");return 1;}
 
+void detachFromParent(lua_State*L,int child){
+ child=lua_absindex(L,child);lua_getfield(L,child,"Parent");
+ if(lua_istable(L,-1)){lua_getfield(L,-1,"Children");if(lua_istable(L,-1)){
+  int children=lua_absindex(L,-1);
+  for(int i=1;i<=512;i++){lua_rawgeti(L,children,i);if(lua_isnil(L,-1)){lua_pop(L,1);break;}bool match=lua_rawequal(L,-1,child)!=0;lua_pop(L,1);if(match){
+   for(int j=i;j<512;j++){lua_rawgeti(L,children,j+1);lua_rawseti(L,children,j);if(lua_isnil(L,-1))break;}
+   break;
+  }}
+ }lua_pop(L,1);}lua_pop(L,1);
+}
 int instanceIndex(lua_State*L){lua_getfield(L,LUA_REGISTRYINDEX,"MSB.InstanceMethods");lua_pushvalue(L,2);lua_rawget(L,-2);if(!lua_isnil(L,-1))return 1;lua_pop(L,2);lua_pushvalue(L,2);lua_rawget(L,1);return 1;}
 int instanceNewIndex(lua_State*L){
  const char*k=luaL_checkstring(L,2);
  if(std::string(k)=="Parent"){
-  lua_pushstring(L,"Parent");lua_pushvalue(L,3);lua_rawset(L,1);
+  lua_getfield(L,1,"Parent");bool same=lua_rawequal(L,-1,3)!=0;lua_pop(L,1);if(same)return 0;
+  detachFromParent(L,1);lua_pushstring(L,"Parent");lua_pushvalue(L,3);lua_rawset(L,1);
   if(lua_istable(L,3)){lua_getfield(L,3,"Children");if(lua_istable(L,-1)){int slot=1;for(;slot<512;slot++){lua_rawgeti(L,-1,slot);bool nil=lua_isnil(L,-1);lua_pop(L,1);if(nil)break;}lua_pushvalue(L,1);lua_rawseti(L,-2,slot);}lua_pop(L,1);}return 0;
  }
  lua_pushvalue(L,2);lua_pushvalue(L,3);lua_rawset(L,1);return 0;
@@ -59,7 +70,7 @@ int instanceIsA(lua_State*L){lua_getfield(L,1,"ClassName");const char*c=lua_tost
 int instanceFind(lua_State*L){const char*w=luaL_checkstring(L,2);lua_getfield(L,1,"Children");if(lua_istable(L,-1)){for(int i=1;i<512;i++){lua_rawgeti(L,-1,i);if(lua_isnil(L,-1)){lua_pop(L,1);break;}lua_getfield(L,-1,"Name");const char*n=lua_tostring(L,-1);bool match=n&&std::string(n)==w;lua_pop(L,1);if(match)return 1;lua_pop(L,1);}}lua_pop(L,1);lua_pushnil(L);return 1;}
 int instanceChildren(lua_State*L){lua_getfield(L,1,"Children");return 1;}
 int instancePlayers(lua_State*L){lua_getfield(L,1,"Children");return 1;}
-int instanceDestroy(lua_State*L){lua_pushboolean(L,1);lua_setfield(L,1,"Destroyed");lua_pushnil(L);lua_setfield(L,1,"Parent");return 0;}
+int instanceDestroy(lua_State*L){detachFromParent(L,1);lua_pushboolean(L,1);lua_setfield(L,1,"Destroyed");lua_pushnil(L);lua_setfield(L,1,"Parent");lua_newtable(L);lua_setfield(L,1,"Children");return 0;}
 int instanceNew(lua_State*L){
  const char*c=luaL_checkstring(L,1);lua_createtable(L,0,10);lua_pushstring(L,c);lua_setfield(L,-2,"ClassName");lua_pushstring(L,c);lua_setfield(L,-2,"Name");
  lua_newtable(L);lua_setfield(L,-2,"Children");lua_pushnil(L);lua_setfield(L,-2,"Parent");pushVector(L,{});lua_setfield(L,-2,"Position");
