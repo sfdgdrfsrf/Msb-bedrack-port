@@ -67,6 +67,56 @@ int instanceNew(lua_State*L){
  lua_pushnumber(L,0);lua_setfield(L,-2,"Transparency");lua_pushboolean(L,true);lua_setfield(L,-2,"Visible");
  luaL_getmetatable(L,"MSB.Instance");lua_setmetatable(L,-2);return 1;
 }
+
+int instanceFindClass(lua_State*L){
+ const char*w=luaL_checkstring(L,2);lua_getfield(L,1,"Children");
+ if(lua_istable(L,-1)){for(int i=1;i<4096;i++){lua_rawgeti(L,-1,i);if(lua_isnil(L,-1)){lua_pop(L,1);break;}lua_getfield(L,-1,"ClassName");const char*n=lua_tostring(L,-1);bool match=n&&std::string(n)==w;lua_pop(L,1);if(match)return 1;lua_pop(L,1);}}
+ lua_pop(L,1);lua_pushnil(L);return 1;
+}
+int instanceDescendants(lua_State*L){
+ lua_newtable(L);int out=lua_gettop(L);int count=0;
+ // Bounded recursive traversal prevents malformed cyclic Parent/Children graphs from exhausting the VM.
+ auto walk=[&](auto&& self,int node,int depth)->void{
+  if(depth>64||count>=4096)return;
+  lua_getfield(L,node,"Children");if(!lua_istable(L,-1)){lua_pop(L,1);return;}int children=lua_gettop(L);
+  for(int i=1;i<=4096&&count<4096;i++){lua_rawgeti(L,children,i);if(lua_isnil(L,-1)){lua_pop(L,1);break;}int child=lua_gettop(L);lua_pushvalue(L,child);lua_rawseti(L,out,++count);self(self,child,depth+1);lua_pop(L,1);}
+  lua_pop(L,1);
+ };
+ walk(walk,1,0);return 1;
+}
+int instanceFullName(lua_State*L){
+ std::string result;lua_pushvalue(L,1);int depth=0;
+ while(lua_istable(L,-1)&&depth++<64){lua_getfield(L,-1,"Name");const char*n=lua_tostring(L,-1);if(n){if(!result.empty())result="."+result;result=n+result;}lua_pop(L,1);lua_getfield(L,-1,"Parent");lua_remove(L,-2);}
+ lua_pop(L,1);lua_pushlstring(L,result.data(),result.size());return 1;
+}
+int instanceDescendantOf(lua_State*L){
+ lua_pushvalue(L,1);bool found=false;int depth=0;
+ while(lua_istable(L,-1)&&depth++<128){lua_getfield(L,-1,"Parent");lua_remove(L,-2);if(lua_rawequal(L,-1,2)){found=true;break;}if(lua_isnil(L,-1))break;}
+ lua_pop(L,1);lua_pushboolean(L,found);return 1;
+}
+int instanceClearChildren(lua_State*L){lua_getfield(L,1,"Children");if(lua_istable(L,-1)){lua_pushnil(L);lua_setfield(L,-2,"Children");lua_newtable(L);lua_setfield(L,1,"Children");}lua_pop(L,1);return 0;}
+int instanceGetAttribute(lua_State*L){const char*k=luaL_checkstring(L,2);lua_getfield(L,1,"Attributes");if(lua_istable(L,-1))lua_getfield(L,-1,k);else lua_pushnil(L);return 1;}
+int instanceSetAttribute(lua_State*L){const char*k=luaL_checkstring(L,2);lua_getfield(L,1,"Attributes");if(!lua_istable(L,-1)){lua_pop(L,1);lua_newtable(L);lua_pushvalue(L,-1);lua_setfield(L,1,"Attributes");}lua_pushvalue(L,3);lua_setfield(L,-2,k);return 0;}
+int instanceGetAttributes(lua_State*L){lua_getfield(L,1,"Attributes");if(!lua_istable(L,-1)){lua_pop(L,1);lua_newtable(L);}return 1;}
+int instanceGetPropertyChangedSignal(lua_State*L){lua_newtable(L);lua_pushstring(L,luaL_checkstring(L,2));lua_setfield(L,-2,"Name");lua_pushboolean(L,true);lua_setfield(L,-2,"Available");return 1;}
+int instanceClone(lua_State*L){
+ // Deep-copy plain instance data; methods/metatables are restored on every copied node.
+ auto clone=[&](auto&& self,int src,int depth)->void{
+  if(depth>32){lua_newtable(L);return;}
+  lua_newtable(L);int dst=lua_gettop(L);
+  lua_pushnil(L);while(lua_next(L,src)!=0){
+   const char*k=lua_tostring(L,-2);
+   if(k&&std::string(k)!="Parent"&&std::string(k)!="Children"&&std::string(k)!="Destroyed"){
+    if(std::string(k)=="Attributes"&&lua_istable(L,-1)){lua_newtable(L);lua_pushnil(L);while(lua_next(L,-3)!=0){lua_pushvalue(L,-2);lua_pushvalue(L,-2);lua_rawset(L,-5);lua_pop(L,1);}lua_remove(L,-2);}
+    lua_pushvalue(L,-2);lua_insert(L,-2);lua_rawset(L,dst);
+   }
+   lua_pop(L,1);
+  }
+  lua_newtable(L);int kids=lua_gettop(L);lua_getfield(L,src,"Children");if(lua_istable(L,-1)){for(int i=1;i<=512;i++){lua_rawgeti(L,-1,i);if(lua_isnil(L,-1)){lua_pop(L,1);break;}clone(clone,-1,depth+1);lua_rawseti(L,kids,i);lua_pop(L,1);}}lua_pop(L,1);
+  lua_pushvalue(L,kids);lua_setfield(L,dst,"Children");lua_pop(L,1);luaL_getmetatable(L,"MSB.Instance");lua_setmetatable(L,dst);
+ };
+ clone(clone,1,0);return 1;
+}
 void setFn(lua_State*L,const char*n,lua_CFunction f){lua_pushcfunction(L,f,n);lua_setfield(L,-2,n);}
 void setMeta(lua_State*L,const char*n,lua_CFunction idx){luaL_newmetatable(L,n);lua_pushcfunction(L,idx,"__index");lua_setfield(L,-2,"__index");lua_pop(L,1);}
 }
@@ -75,7 +125,7 @@ void registerApi(lua_State*L){
  luaL_newmetatable(L,"MSB.Vector3");lua_pushcfunction(L,vectorIndex,"__index");lua_setfield(L,-2,"__index");lua_pushcfunction(L,vectorAdd,"__add");lua_setfield(L,-2,"__add");lua_pushcfunction(L,vectorSub,"__sub");lua_setfield(L,-2,"__sub");lua_pushcfunction(L,vectorMul,"__mul");lua_setfield(L,-2,"__mul");lua_pushcfunction(L,vectorDiv,"__div");lua_setfield(L,-2,"__div");lua_pushcfunction(L,vectorString,"__tostring");lua_setfield(L,-2,"__tostring");lua_pop(L,1);
  luaL_newmetatable(L,"MSB.CFrame");lua_pushcfunction(L,cframeIndex,"__index");lua_setfield(L,-2,"__index");lua_pushcfunction(L,cframeMul,"__mul");lua_setfield(L,-2,"__mul");lua_pop(L,1);
  setMeta(L,"MSB.Instance",instanceIndex);luaL_getmetatable(L,"MSB.Instance");lua_pushcfunction(L,instanceNewIndex,"__newindex");lua_setfield(L,-2,"__newindex");lua_pop(L,1);
- lua_newtable(L);setFn(L,"IsA",instanceIsA);setFn(L,"FindFirstChild",instanceFind);setFn(L,"GetChildren",instanceChildren);setFn(L,"GetPlayers",instancePlayers);setFn(L,"Destroy",instanceDestroy);lua_setfield(L,LUA_REGISTRYINDEX,"MSB.InstanceMethods");
+ lua_newtable(L);setFn(L,"IsA",instanceIsA);setFn(L,"FindFirstChild",instanceFind);setFn(L,"FindFirstChildOfClass",instanceFindClass);setFn(L,"GetChildren",instanceChildren);setFn(L,"GetDescendants",instanceDescendants);setFn(L,"GetPlayers",instancePlayers);setFn(L,"GetFullName",instanceFullName);setFn(L,"IsDescendantOf",instanceDescendantOf);setFn(L,"ClearAllChildren",instanceClearChildren);setFn(L,"GetAttribute",instanceGetAttribute);setFn(L,"SetAttribute",instanceSetAttribute);setFn(L,"GetAttributes",instanceGetAttributes);setFn(L,"GetPropertyChangedSignal",instanceGetPropertyChangedSignal);setFn(L,"Clone",instanceClone);setFn(L,"Destroy",instanceDestroy);lua_setfield(L,LUA_REGISTRYINDEX,"MSB.InstanceMethods");
  lua_newtable(L);setFn(L,"new",vectorNew);pushVector(L,{});lua_setfield(L,-2,"zero");pushVector(L,{1,1,1});lua_setfield(L,-2,"one");pushVector(L,{1,0,0});lua_setfield(L,-2,"xAxis");pushVector(L,{0,1,0});lua_setfield(L,-2,"yAxis");pushVector(L,{0,0,1});lua_setfield(L,-2,"zAxis");lua_setglobal(L,"Vector3");
  lua_newtable(L);setFn(L,"new",cframeNew);setFn(L,"Angles",cframeAngles);setFn(L,"fromEulerAnglesXYZ",cframeAngles);lua_pushcfunction(L,cframeNew,"identity");lua_setfield(L,-2,"identity");lua_setglobal(L,"CFrame");
  lua_newtable(L);setFn(L,"new",colorNew);setFn(L,"fromRGB",colorRGB);lua_setglobal(L,"Color3");
