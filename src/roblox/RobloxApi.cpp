@@ -54,9 +54,10 @@ int instanceNewIndex(lua_State*L){
  }
  lua_pushvalue(L,2);lua_pushvalue(L,3);lua_rawset(L,1);return 0;
 }
-int instanceIsA(lua_State*L){lua_getfield(L,1,"ClassName");const char*c=lua_tostring(L,-1);const std::string cls=c?c:"";const std::string want=luaL_checkstring(L,2);lua_pushboolean(L,cls==want||want=="Instance"||(want=="BasePart"&&(cls=="Part"||cls=="MeshPart"||cls=="SpawnLocation")));return 1;}
+int instanceIsA(lua_State*L){lua_getfield(L,1,"ClassName");const char*c=lua_tostring(L,-1);const std::string cls=c?c:"";const std::string want=luaL_checkstring(L,2);lua_pushboolean(L,cls==want||want=="Instance"||(want=="BasePart"&&(cls=="Part"||cls=="MeshPart"||cls=="SpawnLocation"))||(want=="Model"&&cls=="Model")||(want=="Player"&&cls=="Player"));return 1;}
 int instanceFind(lua_State*L){const char*w=luaL_checkstring(L,2);lua_getfield(L,1,"Children");if(lua_istable(L,-1)){for(int i=1;i<512;i++){lua_rawgeti(L,-1,i);if(lua_isnil(L,-1)){lua_pop(L,1);break;}lua_getfield(L,-1,"Name");const char*n=lua_tostring(L,-1);bool match=n&&std::string(n)==w;lua_pop(L,1);if(match)return 1;lua_pop(L,1);}}lua_pop(L,1);lua_pushnil(L);return 1;}
 int instanceChildren(lua_State*L){lua_getfield(L,1,"Children");return 1;}
+int instancePlayers(lua_State*L){lua_getfield(L,1,"Children");return 1;}
 int instanceDestroy(lua_State*L){lua_pushboolean(L,1);lua_setfield(L,1,"Destroyed");lua_pushnil(L);lua_setfield(L,1,"Parent");return 0;}
 int instanceNew(lua_State*L){
  const char*c=luaL_checkstring(L,1);lua_createtable(L,0,10);lua_pushstring(L,c);lua_setfield(L,-2,"ClassName");lua_pushstring(L,c);lua_setfield(L,-2,"Name");
@@ -73,7 +74,7 @@ void registerApi(lua_State*L){
  luaL_newmetatable(L,"MSB.Vector3");lua_pushcfunction(L,vectorIndex,"__index");lua_setfield(L,-2,"__index");lua_pushcfunction(L,vectorAdd,"__add");lua_setfield(L,-2,"__add");lua_pushcfunction(L,vectorSub,"__sub");lua_setfield(L,-2,"__sub");lua_pushcfunction(L,vectorMul,"__mul");lua_setfield(L,-2,"__mul");lua_pushcfunction(L,vectorDiv,"__div");lua_setfield(L,-2,"__div");lua_pushcfunction(L,vectorString,"__tostring");lua_setfield(L,-2,"__tostring");lua_pop(L,1);
  luaL_newmetatable(L,"MSB.CFrame");lua_pushcfunction(L,cframeIndex,"__index");lua_setfield(L,-2,"__index");lua_pushcfunction(L,cframeMul,"__mul");lua_setfield(L,-2,"__mul");lua_pop(L,1);
  setMeta(L,"MSB.Instance",instanceIndex);luaL_getmetatable(L,"MSB.Instance");lua_pushcfunction(L,instanceNewIndex,"__newindex");lua_setfield(L,-2,"__newindex");lua_pop(L,1);
- lua_newtable(L);setFn(L,"IsA",instanceIsA);setFn(L,"FindFirstChild",instanceFind);setFn(L,"GetChildren",instanceChildren);setFn(L,"Destroy",instanceDestroy);lua_setfield(L,LUA_REGISTRYINDEX,"MSB.InstanceMethods");
+ lua_newtable(L);setFn(L,"IsA",instanceIsA);setFn(L,"FindFirstChild",instanceFind);setFn(L,"GetChildren",instanceChildren);setFn(L,"GetPlayers",instancePlayers);setFn(L,"Destroy",instanceDestroy);lua_setfield(L,LUA_REGISTRYINDEX,"MSB.InstanceMethods");
  lua_newtable(L);setFn(L,"new",vectorNew);pushVector(L,{});lua_setfield(L,-2,"zero");pushVector(L,{1,1,1});lua_setfield(L,-2,"one");pushVector(L,{1,0,0});lua_setfield(L,-2,"xAxis");pushVector(L,{0,1,0});lua_setfield(L,-2,"yAxis");pushVector(L,{0,0,1});lua_setfield(L,-2,"zAxis");lua_setglobal(L,"Vector3");
  lua_newtable(L);setFn(L,"new",cframeNew);setFn(L,"Angles",cframeAngles);setFn(L,"fromEulerAnglesXYZ",cframeAngles);lua_pushcfunction(L,cframeNew,"identity");lua_setfield(L,-2,"identity");lua_setglobal(L,"CFrame");
  lua_newtable(L);setFn(L,"new",colorNew);setFn(L,"fromRGB",colorRGB);lua_setglobal(L,"Color3");
@@ -88,4 +89,30 @@ void updateLocalPlayer(lua_State*L,const char*name,float x,float y,float z,float
  lua_pushstring(L,name?name:"LocalPlayer");lua_setfield(L,-2,"Name");pushVector(L,{x,y,z});lua_setfield(L,-2,"Position");
  lua_createtable(L,0,2);pushVector(L,{x,y,z});lua_setfield(L,-2,"Position");pushVector(L,{pitch,yaw,0});lua_setfield(L,-2,"Rotation");lua_setfield(L,-2,"CFrame");lua_pop(L,2);
 }
+
+void updateWorldEntities(lua_State*L,const std::vector<EntityData>& entities){
+ const int base=lua_gettop(L);
+ lua_getglobal(L,"workspace");if(!lua_istable(L,-1)){lua_settop(L,base);return;}const int ws=base+1;
+ lua_newtable(L);const int children=base+2;
+ lua_getglobal(L,"Players");if(!lua_istable(L,-1)){lua_settop(L,base);return;}const int players=base+3;
+ lua_newtable(L);const int playerChildren=base+4;
+ int childIndex=1,playerIndex=1;
+ for(const auto&e:entities){
+  lua_createtable(L,0,10);const int obj=lua_gettop(L);
+  lua_pushstring(L,e.player?"Player":"Model");lua_setfield(L,obj,"ClassName");
+  lua_pushlstring(L,e.name.data(),e.name.size());lua_setfield(L,obj,"Name");
+  lua_pushboolean(L,e.player);lua_setfield(L,obj,"IsPlayer");
+  pushVector(L,{e.x,e.y,e.z});lua_setfield(L,obj,"Position");
+  lua_createtable(L,0,2);pushVector(L,{e.x,e.y,e.z});lua_setfield(L,-2,"Position");pushVector(L,{e.pitch,e.yaw,0});lua_setfield(L,-2,"Rotation");lua_setfield(L,obj,"CFrame");
+  lua_pushvalue(L,ws);lua_setfield(L,obj,"Parent");
+  luaL_getmetatable(L,"MSB.Instance");lua_setmetatable(L,obj);
+  lua_pushvalue(L,obj);lua_rawseti(L,children,childIndex++);
+  if(e.player){lua_pushvalue(L,obj);lua_rawseti(L,playerChildren,playerIndex++);}
+  lua_pop(L,1);
+ }
+ lua_pushvalue(L,children);lua_setfield(L,ws,"Children");
+ lua_pushvalue(L,playerChildren);lua_setfield(L,players,"Children");
+ lua_settop(L,base);
+}
+
 }
