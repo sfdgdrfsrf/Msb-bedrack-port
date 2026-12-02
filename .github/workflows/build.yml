@@ -1,4 +1,7 @@
 name: Build LeviPack
+concurrency:
+  group: msb-build-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
     branches: [main, master]
