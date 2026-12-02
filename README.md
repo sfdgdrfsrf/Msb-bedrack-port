@@ -1,52 +1,32 @@
 # MSB Bedrock
 
-Independent native LeviLauncher reimplementation inspired by the scripting goals of JDR's MSB. It aims to provide a sandboxed Luau runtime and a Roblox-style compatibility layer for Minecraft Bedrock on Android.
+Independent native LeviLauncher project for Minecraft Bedrock on Android. The goal is a Roblox-style scripting environment powered by Roblox's Luau language, with Bedrock-specific adapters.
 
-> **Status: early foundation.** This is not yet a complete JDR's MSB port. The initial milestone establishes a native mod lifecycle, Luau sandbox, script discovery, LeviLauncher package, and automated ARM64 build. Minecraft world/entity APIs require version-specific adapters and testing against the exact Bedrock runtime.
+> Status: experimental foundation. This is not a complete Roblox engine port or complete JDR's MSB port.
 
-## Architecture
+## Included
+- Native LeviLauncher lifecycle and ARM64 packaging.
+- Roblox Luau VM/compiler.
+- Initial Roblox-style API subset: Vector3, CFrame, Color3, Instance, Workspace, Players, and game:GetService.
+- In-game editor through the LeviLauncher mod menu's text configuration and a Run Luau overlay button.
+- Optional BedrockTools runtime ABI bridge for read-only local-player snapshots.
+- Explicit capability checks that deny world mutation and server execution by default.
+- Host-side unit tests and an in-game Luau smoke-test script.
 
-JDR's MSB is a Java/NeoForge mod for Minecraft Java 1.21.1. Its public description identifies Cobalt as its Lua 5.1/Luau JVM interpreter. Bedrock on Android uses a different native engine and LeviLauncher loads native mods; a Java JAR cannot simply be renamed or loaded as a Bedrock mod.
+## Scripts
+Put .lua or .luau scripts in the mod's data/scripts directory. Both extensions use the Luau VM. Open MSB Runtime in the LeviLauncher mod menu, edit the Luau editor field, and tap Run Luau. Script output is written to Android logcat under MSB-Bedrock.
 
-- [preloader-android](https://github.com/LiteLDev/preloader-android): native LeviLauncher lifecycle and mod-menu API.
-- [Luau](https://github.com/luau-lang/luau): native script VM.
-- [BedrockTools](https://github.com/QYCottage/BedrockTools): reference for LeviLauncher packaging and Android build workflow.
+## Bedrock player adapter
+The local-player snapshot bridge is optional and requires BedrockTools to be installed with a compatible libBedrockTools.so API. It reads the local player's name, position, and rotation. Without BedrockTools the Luau runtime and local object model still work, but game state is unavailable.
 
-No JDR source code or proprietary binary is copied here. Roblox-style APIs are independently implemented. JDR's MSB is marked All Rights Reserved on CurseForge; do not redistribute its source or assets without the applicable license/permission.
+## Multiplayer safety
+This build does not pretend client-side code is server-authoritative. It grants local script execution, local-player reads, and client visuals. World mutation, remote server execution, and admin privileges are denied until a separately installed trusted server component and authenticated protocol exist. See docs/API_STATUS.md.
 
-## Milestones
-
-- [x] Native LeviLauncher PL_REGISTER_MOD entry point.
-- [x] Luau VM integration and per-script sandbox.
-- [x] Script discovery from the mod's writable data directory.
-- [x] Mod-menu toggle and Android logging.
-- [x] .levipack packaging and GitHub Actions ARM64 build.
-- [ ] Roblox-compatible value types and object model.
-- [ ] Minecraft player/world/entity adapters.
-- [ ] Multiplayer permission model and server-authoritative execution.
-- [ ] In-game editor / console UI.
-- [ ] Runtime tests on current LeviLauncher + Minecraft.
+## Cobalt and CC:Tweaked
+Cobalt is a Java implementation of Lua 5.2-ish, not a native Android C++ library. It is useful as a reference for sandbox/event design but cannot be linked into this native mod directly. This build uses Roblox's native Luau runtime. CC:Tweaked is also an architectural reference; its source is not copied.
 
 ## Build
+GitHub Actions runs host unit tests and builds arm64-v8a with Android NDK r28c. The Android job uploads MSBBedrock.levipack on success. A successful CI build does not replace an on-device LeviLauncher/Minecraft test.
 
-GitHub Actions builds arm64-v8a using Android NDK r28c. Push to main or manually run **Build LeviPack**. The workflow uploads MSBBedrock.levipack. A version tag such as v0.1.0 publishes the package as a GitHub Release asset.
-
-## Install and scripts
-
-1. Install a LeviLauncher build compatible with your Minecraft version.
-2. Download MSBBedrock.levipack from a successful Actions run or GitHub Release.
-3. Import and enable the package in LeviLauncher.
-4. Put .lua / .luau scripts in the mod's writable scripts/ directory.
-5. Enable **MSB Runtime** in the mod menu. Scripts load on enable/reload.
-
-The writable folder is supplied by LeviLauncher at runtime and can vary by launcher version. Check Android log tag MSB-Bedrock for output and errors.
-
-## Security and compatibility
-
-Scripts run in Luau, not as shell commands. Filesystem, process, package-loading, and debug libraries are not opened in the script VM. This initial sandbox is not a security certification; do not run untrusted scripts before a full audit. The first milestone does not expose unrestricted server execution or bypass server permissions.
-
-The initial manifest follows the BedrockTools current metadata baseline (1.26.6X.X) and ARM64 Android. This is a compatibility target, not a claim that every future Minecraft build has been tested. Version-specific game hooks must be verified before enabling gameplay APIs.
-
-## Licensing
-
-This is an independent implementation. See THIRD_PARTY_NOTICES.md. Luau is MIT-licensed. BedrockTools' checked-in LICENSE file is MIT-licensed (its README currently contains an inconsistent GPL-3.0 statement).
+## Status
+See docs/API_STATUS.md for implemented APIs and limitations. Physical-device testing is still needed for the exact Minecraft and LeviLauncher versions.
