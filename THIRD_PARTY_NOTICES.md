@@ -1,9 +1,9 @@
 # Third-party notices
 
-This project fetches the following upstream projects at build time. Their source code is not copied into this repository.
+- **Luau** — https://github.com/luau-lang/luau — MIT License; the Roblox Luau language VM/compiler is embedded.
+- **preloader-android** — https://github.com/LiteLDev/preloader-android — fetched at build time; consult upstream for its applicable notices.
+- **BedrockTools SDK** — https://github.com/QYCottage/BedrockTools — MIT License; its public versioned ABI is used optionally via libBedrockTools.so for local-player tick snapshots.
+- **CC:Tweaked** — https://github.com/cc-tweaked/CC-Tweaked — architectural reference for sandboxing, event-driven APIs, and testing; no source files copied.
+- **Cobalt** — https://codeberg.org/SquidDev/Cobalt — Java Lua 5.2-ish implementation; not linkable as a native C++ Android library, used as a reference only.
 
-- **Luau** — https://github.com/luau-lang/luau — MIT License.
-- **preloader-android** — https://github.com/LiteLDev/preloader-android — consult the upstream repository for its applicable license and notices.
-- **BedrockTools** — https://github.com/QYCottage/BedrockTools — used as a build/package structure reference. Its checked-in LICENSE file says MIT; its README currently mentions GPL-3.0 inconsistently.
-
-JDR's MSB is not redistributed, and no JDR source, binary, textures, or assets are included. The product is an independent compatibility implementation.
+JDR's MSB is not redistributed. No JDR source, binary, textures, or assets are included.
