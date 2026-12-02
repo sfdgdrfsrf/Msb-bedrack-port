@@ -113,6 +113,7 @@ int instanceGetPropertyChangedSignal(lua_State*L){lua_newtable(L);lua_pushstring
 int instanceClone(lua_State*L){
  // Deep-copy plain instance data; methods/metatables are restored on every copied node.
  auto clone=[&](auto&& self,int src,int depth)->void{
+  src=lua_absindex(L,src);
   if(depth>32){lua_newtable(L);return;}
   lua_newtable(L);int dst=lua_gettop(L);
   lua_pushnil(L);while(lua_next(L,src)!=0){
