@@ -1,8 +1,18 @@
 cmake_minimum_required(VERSION 3.22)
-project(MSBBedrock LANGUAGES CXX)
+project(MSBBedrock LANGUAGES C CXX)
+
+option(MSB_HOST_TESTS "Build host-side value type tests without Android SDK" OFF)
+if(MSB_HOST_TESTS)
+    enable_testing()
+    add_executable(msb_value_types_test tests/value_types_test.cpp)
+    target_include_directories(msb_value_types_test PRIVATE src)
+    target_compile_features(msb_value_types_test PRIVATE cxx_std_20)
+    add_test(NAME value_types COMMAND msb_value_types_test)
+    return()
+endif()
 
 if(NOT ANDROID)
-    message(FATAL_ERROR "MSB Bedrock must be built with the Android NDK.")
+    message(FATAL_ERROR "Use -DMSB_HOST_TESTS=ON for host tests, or build with the Android NDK.")
 endif()
 
 set(CMAKE_CXX_STANDARD 20)
@@ -12,12 +22,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 include(FetchContent)
 set(FETCHCONTENT_QUIET OFF)
 
-# LeviLauncher native mod lifecycle.
 FetchContent_Declare(preloader
     GIT_REPOSITORY https://github.com/LiteLDev/preloader-android.git
     GIT_TAG main
 )
-# Luau's upstream CMake project exposes Luau.VM and Luau.Compiler.
 set(LUAU_BUILD_CLI OFF CACHE BOOL "" FORCE)
 set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(LUAU_BUILD_WEB OFF CACHE BOOL "" FORCE)
@@ -26,14 +34,33 @@ FetchContent_Declare(luau
     GIT_REPOSITORY https://github.com/luau-lang/luau.git
     GIT_TAG 0.748
 )
+# BedrockTools is consumed as a header-only optional runtime ABI. Its own
+# shared library is discovered at runtime with dlopen; it is not linked here.
+FetchContent_Declare(bedrocktools_sdk
+    GIT_REPOSITORY https://github.com/QYCottage/BedrockTools.git
+    GIT_TAG main
+)
+FetchContent_GetProperties(bedrocktools_sdk)
+if(NOT bedrocktools_sdk_POPULATED)
+    FetchContent_Populate(bedrocktools_sdk)
+endif()
+
 FetchContent_MakeAvailable(preloader luau)
 
 add_library(MSBBedrock SHARED
     src/main.cpp
     src/runtime.cpp
+    src/roblox/RobloxApi.cpp
+    src/bedrock/BedrockAdapter.cpp
+    src/security/Permissions.cpp
 )
-target_include_directories(MSBBedrock PRIVATE src)
-target_link_libraries(MSBBedrock PRIVATE preloader Luau.VM Luau.Compiler android log)
+target_include_directories(MSBBedrock PRIVATE
+    src
+    ${bedrocktools_sdk_SOURCE_DIR}/include
+)
+target_link_libraries(MSBBedrock PRIVATE
+    preloader Luau.VM Luau.Compiler android log ${CMAKE_DL_LIBS}
+)
 target_compile_options(MSBBedrock PRIVATE
     -fPIC -O2 -ffunction-sections -fdata-sections -fexceptions
     -fvisibility=hidden -fvisibility-inlines-hidden
