@@ -16,12 +16,23 @@ namespace msb {
 namespace {
 constexpr const char* kTag="MSB-Bedrock";
 constexpr std::size_t kMaxScriptBytes=1024*1024;
+struct VmBudget{std::size_t bytes{};std::size_t safepoints{};};
+void* limitedAllocator(void* ud,void* ptr,std::size_t oldSize,std::size_t newSize){
+ auto* b=static_cast<VmBudget*>(ud);constexpr std::size_t limit=64*1024*1024;
+ if(newSize==0){if(ptr){std::free(ptr);b->bytes=b->bytes>=oldSize?b->bytes-oldSize:0;}return nullptr;}
+ if(newSize>oldSize&&b->bytes+(newSize-oldSize)>limit)return nullptr;
+ void* next=std::realloc(ptr,newSize);if(next)b->bytes=b->bytes-oldSize+newSize;return next;
+}
+void vmInterrupt(lua_State* L,int){
+ auto* b=static_cast<VmBudget*>(lua_callbacks(L)->userdata);
+ if(b&&++b->safepoints>100000)luaL_error(L,"Luau instruction/safepoint budget exceeded");
+}
 void logInfo(const std::string&s){__android_log_print(ANDROID_LOG_INFO,kTag,"%s",s.c_str());}
 void logError(const std::string&s){__android_log_print(ANDROID_LOG_ERROR,kTag,"%s",s.c_str());}
 int safePrint(lua_State*L){std::string line;for(int i=1;i<=lua_gettop(L);++i){if(i>1)line+="  ";const char*v=lua_tostring(L,i);line+=v?v:luaL_typename(L,i);}logInfo("[script] "+line);return 0;}
 void removeGlobal(lua_State*L,const char*n){lua_pushnil(L);lua_setglobal(L,n);}
 bool executeLuau(const std::string&source,const std::string&label,const bedrock::PlayerSnapshot&player){
- lua_State*L=luaL_newstate();if(!L){logError("Luau VM allocation failed");return false;}
+ VmBudget budget{};lua_State*L=lua_newstate(limitedAllocator,&budget);if(!L){logError("Luau VM allocation failed (64 MiB limit)");return false;}lua_callbacks(L)->userdata=&budget;lua_callbacks(L)->interrupt=vmInterrupt;
  luaL_openlibs(L);
  removeGlobal(L,"io");removeGlobal(L,"os");removeGlobal(L,"debug");removeGlobal(L,"package");removeGlobal(L,"require");removeGlobal(L,"dofile");removeGlobal(L,"loadfile");removeGlobal(L,"loadstring");removeGlobal(L,"collectgarbage");
  lua_pushcfunction(L,safePrint,"print");lua_setglobal(L,"print");
