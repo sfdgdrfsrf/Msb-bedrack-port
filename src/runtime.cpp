@@ -20,8 +20,8 @@ struct VmBudget{std::size_t bytes{};std::size_t safepoints{};};
 void* limitedAllocator(void* ud,void* ptr,std::size_t oldSize,std::size_t newSize){
  auto* b=static_cast<VmBudget*>(ud);constexpr std::size_t limit=64*1024*1024;
  if(newSize==0){if(ptr){std::free(ptr);b->bytes=b->bytes>=oldSize?b->bytes-oldSize:0;}return nullptr;}
- if(newSize>oldSize&&b->bytes+(newSize-oldSize)>limit)return nullptr;
- void* next=std::realloc(ptr,newSize);if(next)b->bytes=b->bytes-oldSize+newSize;return next;
+ const std::size_t actualOld=ptr?oldSize:0;if(newSize>actualOld&&b->bytes+(newSize-actualOld)>limit)return nullptr;
+ void* next=std::realloc(ptr,newSize);if(next)b->bytes=b->bytes-actualOld+newSize;return next;
 }
 void vmInterrupt(lua_State* L,int){
  auto* b=static_cast<VmBudget*>(lua_callbacks(L)->userdata);
