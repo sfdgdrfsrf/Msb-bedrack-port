@@ -1,0 +1,92 @@
+#include "RobloxApi.hpp"
+#include <lualib.h>
+#include <string>
+
+namespace msb::rbx {
+namespace {
+Vector3 readVector(lua_State* L,int i){
+ luaL_checktype(L,i,LUA_TTABLE);
+ lua_getfield(L,i,"X");if(lua_isnil(L,-1)){lua_pop(L,1);lua_getfield(L,i,"x");}
+ float x=static_cast<float>(luaL_checknumber(L,-1));lua_pop(L,1);
+ lua_getfield(L,i,"Y");if(lua_isnil(L,-1)){lua_pop(L,1);lua_getfield(L,i,"y");}
+ float y=static_cast<float>(luaL_checknumber(L,-1));lua_pop(L,1);
+ lua_getfield(L,i,"Z");if(lua_isnil(L,-1)){lua_pop(L,1);lua_getfield(L,i,"z");}
+ float z=static_cast<float>(luaL_checknumber(L,-1));lua_pop(L,1);return{x,y,z};
+}
+void pushVector(lua_State* L,Vector3 v){
+ lua_createtable(L,0,6);
+ lua_pushnumber(L,v.x);lua_setfield(L,-2,"X");lua_pushnumber(L,v.y);lua_setfield(L,-2,"Y");lua_pushnumber(L,v.z);lua_setfield(L,-2,"Z");
+ lua_pushnumber(L,v.x);lua_setfield(L,-2,"x");lua_pushnumber(L,v.y);lua_setfield(L,-2,"y");lua_pushnumber(L,v.z);lua_setfield(L,-2,"z");
+ luaL_getmetatable(L,"MSB.Vector3");lua_setmetatable(L,-2);
+}
+int vectorNew(lua_State* L){pushVector(L,{static_cast<float>(luaL_optnumber(L,1,0)),static_cast<float>(luaL_optnumber(L,2,0)),static_cast<float>(luaL_optnumber(L,3,0))});return 1;}
+int vectorIndex(lua_State* L){
+ auto v=readVector(L,1);const char* k=luaL_checkstring(L,2);std::string key(k);
+ if(key=="Magnitude"){lua_pushnumber(L,v.magnitude());return 1;}
+ if(key=="Unit"){pushVector(L,v.unit());return 1;}
+ if(key=="Dot"){lua_pushcfunction(L,[](lua_State*S)->int{lua_pushnumber(S,readVector(S,1).dot(readVector(S,2)));return 1;},"Vector3.Dot");return 1;}
+ if(key=="Cross"){lua_pushcfunction(L,[](lua_State*S)->int{pushVector(S,readVector(S,1).cross(readVector(S,2)));return 1;},"Vector3.Cross");return 1;}
+ if(key=="Lerp"){lua_pushcfunction(L,[](lua_State*S)->int{pushVector(S,Vector3::lerp(readVector(S,1),readVector(S,2),static_cast<float>(luaL_checknumber(S,3))));return 1;},"Vector3.Lerp");return 1;}
+ lua_pushnil(L);return 1;
+}
+int vectorAdd(lua_State*L){pushVector(L,readVector(L,1)+readVector(L,2));return 1;}
+int vectorSub(lua_State*L){pushVector(L,readVector(L,1)-readVector(L,2));return 1;}
+int vectorMul(lua_State*L){if(lua_type(L,1)==LUA_TNUMBER)pushVector(L,readVector(L,2)*static_cast<float>(lua_tonumber(L,1)));else pushVector(L,readVector(L,1)*static_cast<float>(luaL_checknumber(L,2)));return 1;}
+int vectorDiv(lua_State*L){float n=static_cast<float>(luaL_checknumber(L,2));if(n==0)return luaL_error(L,"Vector3 division by zero");pushVector(L,readVector(L,1)/n);return 1;}
+int vectorString(lua_State*L){auto v=readVector(L,1);lua_pushfstring(L,"%.3f, %.3f, %.3f",v.x,v.y,v.z);return 1;}
+
+int cframeNew(lua_State*L){
+ Vector3 p{};if(lua_gettop(L)>=3)p={static_cast<float>(luaL_checknumber(L,1)),static_cast<float>(luaL_checknumber(L,2)),static_cast<float>(luaL_checknumber(L,3))};else if(lua_gettop(L)>=1&&lua_istable(L,1))p=readVector(L,1);
+ lua_createtable(L,0,2);pushVector(L,p);lua_setfield(L,-2,"Position");pushVector(L,{});lua_setfield(L,-2,"Rotation");luaL_getmetatable(L,"MSB.CFrame");lua_setmetatable(L,-2);return 1;
+}
+int cframeIndex(lua_State*L){const char*k=luaL_checkstring(L,2);if(std::string(k)=="p"||std::string(k)=="Position"){lua_getfield(L,1,"Position");return 1;}if(std::string(k)=="LookVector"){pushVector(L,{0,0,-1});return 1;}lua_pushnil(L);return 1;}
+int cframeMul(lua_State*L){lua_getfield(L,1,"Position");auto a=readVector(L,-1);lua_pop(L,1);lua_getfield(L,2,"Position");auto b=readVector(L,-1);lua_pop(L,1);lua_createtable(L,0,2);pushVector(L,a+b);lua_setfield(L,-2,"Position");pushVector(L,{});lua_setfield(L,-2,"Rotation");luaL_getmetatable(L,"MSB.CFrame");lua_setmetatable(L,-2);return 1;}
+int colorNew(lua_State*L){lua_createtable(L,0,3);lua_pushnumber(L,luaL_optnumber(L,1,0));lua_setfield(L,-2,"R");lua_pushnumber(L,luaL_optnumber(L,2,0));lua_setfield(L,-2,"G");lua_pushnumber(L,luaL_optnumber(L,3,0));lua_setfield(L,-2,"B");return 1;}
+int colorRGB(lua_State*L){lua_createtable(L,0,3);lua_pushnumber(L,luaL_checkinteger(L,1)/255.0);lua_setfield(L,-2,"R");lua_pushnumber(L,luaL_checkinteger(L,2)/255.0);lua_setfield(L,-2,"G");lua_pushnumber(L,luaL_checkinteger(L,3)/255.0);lua_setfield(L,-2,"B");return 1;}
+
+int instanceIndex(lua_State*L){lua_getfield(L,LUA_REGISTRYINDEX,"MSB.InstanceMethods");lua_pushvalue(L,2);lua_rawget(L,-2);if(!lua_isnil(L,-1))return 1;lua_pop(L,2);lua_pushvalue(L,2);lua_rawget(L,1);return 1;}
+int instanceNewIndex(lua_State*L){
+ const char*k=luaL_checkstring(L,2);
+ if(std::string(k)=="Parent"){
+  lua_getfield(L,1,"Parent");lua_getfield(L,-1,"Children");
+  if(lua_istable(L,-1)){for(int i=1;i<512;i++){lua_rawgeti(L,-1,i);bool nil=lua_isnil(L,-1);lua_pop(L,1);if(nil)break;}}
+  lua_pop(L,2);lua_pushvalue(L,3);lua_setfield(L,1,"Parent");
+  if(lua_istable(L,3)){lua_getfield(L,3,"Children");if(lua_istable(L,-1)){int slot=1;for(;slot<512;slot++){lua_rawgeti(L,-1,slot);bool nil=lua_isnil(L,-1);lua_pop(L,1);if(nil)break;}lua_pushvalue(L,1);lua_rawseti(L,-2,slot);}lua_pop(L,1);}return 0;
+ }
+ lua_pushvalue(L,2);lua_pushvalue(L,3);lua_rawset(L,1);return 0;
+}
+int instanceIsA(lua_State*L){lua_getfield(L,1,"ClassName");const char*c=lua_tostring(L,-1);const std::string cls=c?c:"";const std::string want=luaL_checkstring(L,2);lua_pushboolean(L,cls==want||want=="Instance"||(want=="BasePart"&&(cls=="Part"||cls=="MeshPart"||cls=="SpawnLocation")));return 1;}
+int instanceFind(lua_State*L){const char*w=luaL_checkstring(L,2);lua_getfield(L,1,"Children");if(lua_istable(L,-1)){for(int i=1;i<512;i++){lua_rawgeti(L,-1,i);if(lua_isnil(L,-1)){lua_pop(L,1);break;}lua_getfield(L,-1,"Name");const char*n=lua_tostring(L,-1);bool match=n&&std::string(n)==w;lua_pop(L,1);if(match)return 1;lua_pop(L,1);}}lua_pop(L,1);lua_pushnil(L);return 1;}
+int instanceChildren(lua_State*L){lua_getfield(L,1,"Children");return 1;}
+int instanceDestroy(lua_State*L){lua_pushboolean(L,1);lua_setfield(L,1,"Destroyed");lua_pushnil(L);lua_setfield(L,1,"Parent");return 0;}
+int instanceNew(lua_State*L){
+ const char*c=luaL_checkstring(L,1);lua_createtable(L,0,10);lua_pushstring(L,c);lua_setfield(L,-2,"ClassName");lua_pushstring(L,c);lua_setfield(L,-2,"Name");
+ lua_newtable(L);lua_setfield(L,-2,"Children");lua_pushnil(L);lua_setfield(L,-2,"Parent");pushVector(L,{});lua_setfield(L,-2,"Position");
+ lua_createtable(L,0,2);pushVector(L,{});lua_setfield(L,-2,"Position");pushVector(L,{});lua_setfield(L,-2,"Rotation");lua_setfield(L,-2,"CFrame");
+ lua_pushnumber(L,0);lua_setfield(L,-2,"Transparency");lua_pushboolean(L,true);lua_setfield(L,-2,"Visible");
+ luaL_getmetatable(L,"MSB.Instance");lua_setmetatable(L,-2);return 1;
+}
+void setFn(lua_State*L,const char*n,lua_CFunction f){lua_pushcfunction(L,f,n);lua_setfield(L,-2,n);}
+void setMeta(lua_State*L,const char*n,lua_CFunction idx){luaL_newmetatable(L,n);lua_pushcfunction(L,idx,"__index");lua_setfield(L,-2,"__index");lua_pop(L,1);}
+}
+
+void registerApi(lua_State*L){
+ luaL_newmetatable(L,"MSB.Vector3");lua_pushcfunction(L,vectorIndex,"__index");lua_setfield(L,-2,"__index");lua_pushcfunction(L,vectorAdd,"__add");lua_setfield(L,-2,"__add");lua_pushcfunction(L,vectorSub,"__sub");lua_setfield(L,-2,"__sub");lua_pushcfunction(L,vectorMul,"__mul");lua_setfield(L,-2,"__mul");lua_pushcfunction(L,vectorDiv,"__div");lua_setfield(L,-2,"__div");lua_pushcfunction(L,vectorString,"__tostring");lua_setfield(L,-2,"__tostring");lua_pop(L,1);
+ luaL_newmetatable(L,"MSB.CFrame");lua_pushcfunction(L,cframeIndex,"__index");lua_setfield(L,-2,"__index");lua_pushcfunction(L,cframeMul,"__mul");lua_setfield(L,-2,"__mul");lua_pop(L,1);
+ setMeta(L,"MSB.Instance",instanceIndex);luaL_getmetatable(L,"MSB.Instance");lua_pushcfunction(L,instanceNewIndex,"__newindex");lua_setfield(L,-2,"__newindex");lua_pop(L,1);
+ lua_newtable(L);setFn(L,"IsA",instanceIsA);setFn(L,"FindFirstChild",instanceFind);setFn(L,"GetChildren",instanceChildren);setFn(L,"Destroy",instanceDestroy);lua_setfield(L,LUA_REGISTRYINDEX,"MSB.InstanceMethods");
+ lua_newtable(L);setFn(L,"new",vectorNew);lua_setglobal(L,"Vector3");
+ lua_newtable(L);setFn(L,"new",cframeNew);lua_pushcfunction(L,cframeNew,"identity");lua_setfield(L,-2,"identity");lua_setglobal(L,"CFrame");
+ lua_newtable(L);setFn(L,"new",colorNew);setFn(L,"fromRGB",colorRGB);lua_setglobal(L,"Color3");
+ lua_newtable(L);setFn(L,"new",instanceNew);lua_setglobal(L,"Instance");
+ lua_newtable(L);lua_pushstring(L,"Workspace");lua_setfield(L,-2,"Name");lua_pushstring(L,"Workspace");lua_setfield(L,-2,"ClassName");lua_newtable(L);lua_setfield(L,-2,"Children");luaL_getmetatable(L,"MSB.Instance");lua_setmetatable(L,-2);lua_pushvalue(L,-1);lua_setglobal(L,"workspace");lua_setglobal(L,"Workspace");
+ lua_newtable(L);lua_pushstring(L,"Players");lua_setfield(L,-2,"Name");lua_pushstring(L,"Players");lua_setfield(L,-2,"ClassName");lua_newtable(L);lua_setfield(L,-2,"Children");luaL_getmetatable(L,"MSB.Instance");lua_setmetatable(L,-2);lua_setglobal(L,"Players");
+ lua_newtable(L);lua_pushcfunction(L,[](lua_State*S)->int{const char*n=luaL_checkstring(S,2);if(std::string(n)=="Workspace")lua_getglobal(S,"workspace");else if(std::string(n)=="Players")lua_getglobal(S,"Players");else lua_pushnil(S);return 1;},"GetService");lua_setfield(L,-2,"GetService");lua_setglobal(L,"game");
+}
+void updateLocalPlayer(lua_State*L,const char*name,float x,float y,float z,float yaw,float pitch){
+ lua_getglobal(L,"Players");if(!lua_istable(L,-1)){lua_pop(L,1);return;}lua_getfield(L,-1,"LocalPlayer");
+ if(lua_isnil(L,-1)){lua_pop(L,1);lua_getglobal(L,"Instance");lua_getfield(L,-1,"new");lua_remove(L,-2);lua_pushstring(L,"Player");if(lua_pcall(L,1,1,0)!=0){lua_pop(L,2);return;}lua_pushvalue(L,-1);lua_setfield(L,-3,"LocalPlayer");}
+ lua_pushstring(L,name?name:"LocalPlayer");lua_setfield(L,-2,"Name");pushVector(L,{x,y,z});lua_setfield(L,-2,"Position");
+ lua_createtable(L,0,2);pushVector(L,{x,y,z});lua_setfield(L,-2,"Position");pushVector(L,{pitch,yaw,0});lua_setfield(L,-2,"Rotation");lua_setfield(L,-2,"CFrame");lua_pop(L,2);
+}
+}
