@@ -83,9 +83,9 @@ bool Runtime::runScripts(){
  std::error_code ec;if(!std::filesystem::exists(mScriptsDir,ec))std::filesystem::create_directories(mScriptsDir,ec);
  if(ec){logError("Script directory unavailable: "+ec.message());return false;}
  std::vector<std::filesystem::path> files;
- for(const auto&e:std::filesystem::directory_iterator(mScriptsDir,ec)){if(ec)break;if(!e.is_regular_file())continue;auto ext=e.path().extension().string();if(ext==".lua"||ext==".luau"||ext==".lua51")files.push_back(e.path());}
+ for(const auto&e:std::filesystem::directory_iterator(mScriptsDir,ec)){if(ec)break;if(!e.is_regular_file())continue;auto ext=e.path().extension().string();if(ext==".lua"||ext==".luau")files.push_back(e.path());}
  std::sort(files.begin(),files.end());bool ok=true;
- for(const auto&p:files){std::ifstream in(p,std::ios::binary);if(!in){ok=false;continue;}in.seekg(0,std::ios::end);auto len=in.tellg();if(len<0||static_cast<std::uint64_t>(len)>kMaxScriptBytes){logError("Script too large: "+p.filename().string());ok=false;continue;}in.seekg(0);std::string src(static_cast<std::size_t>(len),'\0');if(!src.empty())in.read(src.data(),static_cast<std::streamsize>(src.size()));if(p.extension()==".lua51"){const bool luaOk=mPermissions.require(security::Capability::LocalScriptExecution,p.filename().string())&&lua51::execute(src,p.filename().string());publishConsole(std::string(luaOk?"OK: ":"ERROR: ")+"Lua 5.1 "+p.filename().string());ok=luaOk&&ok;}else{ok=runSource(src,p.filename().string())&&ok;}}
+ for(const auto&p:files){std::ifstream in(p,std::ios::binary);if(!in){ok=false;continue;}in.seekg(0,std::ios::end);auto len=in.tellg();if(len<0||static_cast<std::uint64_t>(len)>kMaxScriptBytes){logError("Script too large: "+p.filename().string());ok=false;continue;}in.seekg(0);std::string src(static_cast<std::size_t>(len),'\0');if(!src.empty())in.read(src.data(),static_cast<std::streamsize>(src.size()));ok=runSource(src,p.filename().string())&&ok;}
  if(files.empty())publishConsole("No scripts found. Open MSB Runtime and edit Luau editor source.");return ok;
 }
 bool Runtime::enable(pl::mod::ModContext&c){std::lock_guard l(mMutex);if(!mLoaded)return false;mEnabled=true;c.logger().info("MSB Runtime enabled");return runScripts();}
