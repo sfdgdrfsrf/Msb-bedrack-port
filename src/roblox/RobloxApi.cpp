@@ -65,7 +65,7 @@ int instanceNew(lua_State*L){
  lua_newtable(L);lua_setfield(L,-2,"Children");lua_pushnil(L);lua_setfield(L,-2,"Parent");pushVector(L,{});lua_setfield(L,-2,"Position");
  lua_createtable(L,0,2);pushVector(L,{});lua_setfield(L,-2,"Position");pushVector(L,{});lua_setfield(L,-2,"Rotation");lua_setfield(L,-2,"CFrame");
  lua_pushnumber(L,0);lua_setfield(L,-2,"Transparency");lua_pushboolean(L,true);lua_setfield(L,-2,"Visible");
- luaL_getmetatable(L,"MSB.Instance");lua_setmetatable(L,-2);if(lua_istable(L,2)){lua_pushstring(L,"Parent");lua_pushvalue(L,2);lua_rawset(L,-3);}return 1;
+ luaL_getmetatable(L,"MSB.Instance");lua_setmetatable(L,-2);if(lua_istable(L,2)){lua_pushstring(L,"Parent");lua_pushvalue(L,2);lua_settable(L,-3);}return 1;
 }
 
 int instanceFindClass(lua_State*L){
