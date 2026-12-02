@@ -107,7 +107,7 @@ int instanceClone(lua_State*L){
   lua_pushnil(L);while(lua_next(L,src)!=0){
    const char*k=lua_tostring(L,-2);
    if(k&&std::string(k)!="Parent"&&std::string(k)!="Children"&&std::string(k)!="Destroyed"){
-    if(std::string(k)=="Attributes"&&lua_istable(L,-1)){lua_newtable(L);lua_pushnil(L);while(lua_next(L,-3)!=0){lua_pushvalue(L,-2);lua_pushvalue(L,-2);lua_rawset(L,-5);lua_pop(L,1);}lua_remove(L,-2);}
+    
     lua_pushvalue(L,-2);lua_insert(L,-2);lua_rawset(L,dst);
    }
    lua_pop(L,1);
