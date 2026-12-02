@@ -6,8 +6,10 @@
 #include <luacode.h>
 
 #include <android/log.h>
+#include <algorithm>
+#include <cstdlib>
+#include <cstdint>
 #include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
@@ -62,7 +64,7 @@ bool executeScript(const std::filesystem::path& path) {
         return false;
     }
 
-    // Open standard language libraries, then remove host capabilities.
+    // Open standard Luau libraries, then remove host capabilities.
     // No filesystem, process, package loader, or debug library is exposed.
     luaL_openlibs(state);
     removeGlobal(state, "io");
@@ -76,16 +78,19 @@ bool executeScript(const std::filesystem::path& path) {
     removeGlobal(state, "collectgarbage");
     lua_pushcfunction(state, safePrint);
     lua_setglobal(state, "print");
+    luaL_sandbox(state);
 
     std::size_t bytecodeSize = 0;
     char* bytecode = luau_compile(source.data(), source.size(), nullptr, &bytecodeSize);
     if (!bytecode || bytecodeSize == 0) {
         logError("Luau compilation failed: " + path.filename().string());
+        std::free(bytecode);
         lua_close(state);
         return false;
     }
 
     const int loadResult = luau_load(state, path.filename().string().c_str(), bytecode, bytecodeSize, 0);
+    std::free(bytecode);
     if (loadResult != 0) {
         const char* error = lua_tostring(state, -1);
         logError("Luau load failed (" + path.filename().string() + "): " + (error ? error : "unknown error"));
@@ -126,11 +131,15 @@ bool Runtime::load(pl::mod::ModContext& context) {
         .modId(mModId)
         .defaultEnabled(false)
         .onToggle([this](std::string_view, bool enabled) {
-            // The launcher callback has no ModContext; it only updates intent.
             std::lock_guard callbackLock(mMutex);
             mEnabled = enabled;
-            if (enabled) logInfo("Runtime enabled; use the mod lifecycle reload to execute scripts.");
-            else logInfo("Runtime disabled.");
+            if (enabled) {
+                logInfo("MSB Runtime enabled.");
+                runScripts();
+            } else {
+                stopScripts();
+                logInfo("MSB Runtime disabled.");
+            }
         })
         .registerModule();
 
@@ -139,13 +148,13 @@ bool Runtime::load(pl::mod::ModContext& context) {
     return true;
 }
 
-bool Runtime::runScripts(pl::mod::ModContext& context) {
+bool Runtime::runScripts() {
     std::error_code ec;
     if (!std::filesystem::exists(mScriptsDir, ec)) {
         std::filesystem::create_directories(mScriptsDir, ec);
     }
     if (ec) {
-        context.logger().error("Scripts directory unavailable: {}", ec.message());
+        logError("Scripts directory unavailable: " + ec.message());
         return false;
     }
 
@@ -157,7 +166,7 @@ bool Runtime::runScripts(pl::mod::ModContext& context) {
         if (ext == ".lua" || ext == ".luau") scripts.push_back(entry.path());
     }
     std::sort(scripts.begin(), scripts.end());
-    context.logger().info("Found {} Luau scripts", scripts.size());
+    logInfo("Found " + std::to_string(scripts.size()) + " Luau scripts");
     bool allOk = true;
     for (const auto& script : scripts) allOk = executeScript(script) && allOk;
     return allOk;
@@ -168,12 +177,12 @@ bool Runtime::enable(pl::mod::ModContext& context) {
     if (!mLoaded) return false;
     mEnabled = true;
     context.logger().info("MSB Runtime enabled.");
-    return runScripts(context);
+    return runScripts();
 }
 
 void Runtime::stopScripts() {
-    // Each file currently runs in an isolated VM for one-shot execution.
-    // Persistent callbacks and scheduler support are a later milestone.
+    // Scripts currently execute once in isolated VMs. Persistent callbacks and
+    // scheduler support will be added with the game-event adapter milestone.
 }
 
 bool Runtime::disable(pl::mod::ModContext& context) {
