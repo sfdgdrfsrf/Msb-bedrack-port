@@ -48,18 +48,6 @@ FetchContent_Declare(bedrocktools_sdk
     GIT_REPOSITORY https://github.com/QYCottage/BedrockTools.git
     GIT_TAG main
 )
-FetchContent_Declare(lua51
-    URL https://www.lua.org/ftp/lua-5.1.5.tar.gz
-)
-FetchContent_GetProperties(bedrocktools_sdk)
-if(NOT bedrocktools_sdk_POPULATED)
-    FetchContent_Populate(bedrocktools_sdk)
-endif()
-FetchContent_GetProperties(lua51)
-if(NOT lua51_POPULATED)
-    FetchContent_Populate(lua51)
-endif()
-
 FetchContent_MakeAvailable(preloader luau)
 
 add_library(MSBBedrock SHARED
