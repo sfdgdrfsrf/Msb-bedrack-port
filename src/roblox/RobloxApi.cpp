@@ -65,7 +65,7 @@ int instanceNew(lua_State*L){
  lua_newtable(L);lua_setfield(L,-2,"Children");lua_pushnil(L);lua_setfield(L,-2,"Parent");pushVector(L,{});lua_setfield(L,-2,"Position");
  lua_createtable(L,0,2);pushVector(L,{});lua_setfield(L,-2,"Position");pushVector(L,{});lua_setfield(L,-2,"Rotation");lua_setfield(L,-2,"CFrame");
  lua_pushnumber(L,0);lua_setfield(L,-2,"Transparency");lua_pushboolean(L,true);lua_setfield(L,-2,"Visible");
- luaL_getmetatable(L,"MSB.Instance");lua_setmetatable(L,-2);return 1;
+ luaL_getmetatable(L,"MSB.Instance");lua_setmetatable(L,-2);if(lua_istable(L,2)){lua_pushstring(L,"Parent");lua_pushvalue(L,2);lua_rawset(L,-3);}return 1;
 }
 
 int instanceFindClass(lua_State*L){
@@ -132,7 +132,17 @@ void registerApi(lua_State*L){
  lua_newtable(L);setFn(L,"new",instanceNew);lua_setglobal(L,"Instance");
  lua_newtable(L);lua_pushstring(L,"Workspace");lua_setfield(L,-2,"Name");lua_pushstring(L,"Workspace");lua_setfield(L,-2,"ClassName");lua_newtable(L);lua_setfield(L,-2,"Children");luaL_getmetatable(L,"MSB.Instance");lua_setmetatable(L,-2);lua_pushvalue(L,-1);lua_setglobal(L,"workspace");lua_setglobal(L,"Workspace");
  lua_newtable(L);lua_pushstring(L,"Players");lua_setfield(L,-2,"Name");lua_pushstring(L,"Players");lua_setfield(L,-2,"ClassName");lua_newtable(L);lua_setfield(L,-2,"Children");luaL_getmetatable(L,"MSB.Instance");lua_setmetatable(L,-2);lua_setglobal(L,"Players");
- lua_newtable(L);lua_pushcfunction(L,[](lua_State*S)->int{const char*n=luaL_checkstring(S,2);if(std::string(n)=="Workspace")lua_getglobal(S,"workspace");else if(std::string(n)=="Players")lua_getglobal(S,"Players");else lua_pushnil(S);return 1;},"GetService");lua_setfield(L,-2,"GetService");lua_setglobal(L,"game");
+ lua_newtable(L);int game=lua_gettop(L);lua_newtable(L);lua_setfield(L,game,"Services");
+ lua_pushcfunction(L,[](lua_State*S)->int{
+  const char*n=luaL_checkstring(S,2);std::string name(n);
+  if(name=="Workspace"){lua_getglobal(S,"workspace");return 1;}
+  if(name=="Players"){lua_getglobal(S,"Players");return 1;}
+  lua_getfield(S,1,"Services");lua_getfield(S,-1,n);if(!lua_isnil(S,-1))return 1;lua_pop(S,1);
+  lua_newtable(S);int service=lua_gettop(S);lua_pushstring(S,n);lua_setfield(S,service,"Name");lua_pushstring(S,n);lua_setfield(S,service,"ClassName");lua_newtable(S);lua_setfield(S,service,"Children");luaL_getmetatable(S,"MSB.Instance");lua_setmetatable(S,service);
+  lua_pushvalue(S,service);lua_setfield(S,-3,n);return 1;
+ },"GetService");lua_setfield(L,game,"GetService");
+ lua_getglobal(L,"workspace");lua_setfield(L,game,"Workspace");lua_getglobal(L,"Players");lua_setfield(L,game,"Players");
+ lua_pushvalue(L,game);lua_setglobal(L,"game");lua_pop(L,1);
 }
 void updateLocalPlayer(lua_State*L,const char*name,float x,float y,float z,float yaw,float pitch){
  lua_getglobal(L,"Players");if(!lua_istable(L,-1)){lua_pop(L,1);return;}lua_getfield(L,-1,"LocalPlayer");
