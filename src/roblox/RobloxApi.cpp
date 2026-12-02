@@ -51,7 +51,7 @@ void detachFromParent(lua_State*L,int child){
  if(lua_istable(L,-1)){lua_getfield(L,-1,"Children");if(lua_istable(L,-1)){
   int children=lua_absindex(L,-1);
   for(int i=1;i<=512;i++){lua_rawgeti(L,children,i);if(lua_isnil(L,-1)){lua_pop(L,1);break;}bool match=lua_rawequal(L,-1,child)!=0;lua_pop(L,1);if(match){
-   for(int j=i;j<512;j++){lua_rawgeti(L,children,j+1);lua_rawseti(L,children,j);if(lua_isnil(L,-1))break;}
+   for(int j=i;j<512;j++){lua_rawgeti(L,children,j+1);bool endOfList=lua_isnil(L,-1);lua_rawseti(L,children,j);if(endOfList)break;}
    break;
   }}
  }lua_pop(L,1);}lua_pop(L,1);
