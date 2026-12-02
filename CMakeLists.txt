@@ -55,6 +55,12 @@ FetchContent_Declare(bedrocktools_sdk
     GIT_TAG main
 )
 FetchContent_MakeAvailable(preloader luau)
+# BedrockTools is a header-only SDK in this repository (no CMakeLists.txt).
+# Populate its source tree explicitly so its public headers are present at build time.
+FetchContent_GetProperties(bedrocktools_sdk)
+if(NOT bedrocktools_sdk_POPULATED)
+    FetchContent_Populate(bedrocktools_sdk)
+endif()
 
 add_library(MSBBedrock SHARED
     src/main.cpp
