@@ -31,13 +31,14 @@ void logInfo(const std::string&s){__android_log_print(ANDROID_LOG_INFO,kTag,"%s"
 void logError(const std::string&s){__android_log_print(ANDROID_LOG_ERROR,kTag,"%s",s.c_str());}
 int safePrint(lua_State*L){std::string line;for(int i=1;i<=lua_gettop(L);++i){if(i>1)line+="  ";const char*v=lua_tostring(L,i);line+=v?v:luaL_typename(L,i);}logInfo("[script] "+line);return 0;}
 void removeGlobal(lua_State*L,const char*n){lua_pushnil(L);lua_setglobal(L,n);}
-bool executeLuau(const std::string&source,const std::string&label,const bedrock::PlayerSnapshot&player){
+bool executeLuau(const std::string&source,const std::string&label,const bedrock::PlayerSnapshot&player,const std::vector<rbx::EntityData>&entities){
  VmBudget budget{};lua_State*L=lua_newstate(limitedAllocator,&budget);if(!L){logError("Luau VM allocation failed (64 MiB limit)");return false;}lua_callbacks(L)->userdata=&budget;lua_callbacks(L)->interrupt=vmInterrupt;
  luaL_openlibs(L);
  removeGlobal(L,"io");removeGlobal(L,"os");removeGlobal(L,"debug");removeGlobal(L,"package");removeGlobal(L,"require");removeGlobal(L,"dofile");removeGlobal(L,"loadfile");removeGlobal(L,"loadstring");removeGlobal(L,"collectgarbage");
  lua_pushcfunction(L,safePrint,"print");lua_setglobal(L,"print");
  rbx::registerApi(L);
  rbx::updateLocalPlayer(L,player.available?player.name.c_str():"LocalPlayer",player.x,player.y,player.z,player.yaw,player.pitch);
+ rbx::updateWorldEntities(L,entities);
  luaL_sandbox(L);
  std::size_t bytecodeSize=0;char*bytecode=luau_compile(source.data(),source.size(),nullptr,&bytecodeSize);
  if(!bytecode||!bytecodeSize){logError("Luau compile failed: "+label);std::free(bytecode);lua_close(L);return false;}
@@ -75,7 +76,7 @@ bool Runtime::load(pl::mod::ModContext&context){
 }
 bool Runtime::runSource(const std::string&source,const std::string&label){
  if(!mPermissions.require(security::Capability::LocalScriptExecution,label))return false;
- auto player=mBedrock.localPlayer();const bool ok=executeLuau(source,label,player);
+ auto player=mBedrock.localPlayer();auto entities=mBedrock.worldEntities();const bool ok=executeLuau(source,label,player,entities);
  publishConsole(std::string(ok?"OK: ":"ERROR: ")+label+(player.available?" | player adapter active":" | BedrockTools adapter unavailable"));return ok;
 }
 bool Runtime::runScripts(){
