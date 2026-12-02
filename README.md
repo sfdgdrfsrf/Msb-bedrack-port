@@ -10,7 +10,7 @@ Independent native LeviLauncher project for Minecraft Bedrock on Android. The go
 - Optional legacy PUC Lua 5.1 interpreter for .lua51 scripts.
 - Initial Roblox-style API subset: Vector3, CFrame, Color3, Instance, Workspace, Players, and game:GetService.
 - In-game editor through the LeviLauncher mod menu's text configuration and a Run Luau overlay button.
-- Optional BedrockTools runtime ABI bridge for read-only local-player snapshots.
+- Optional BedrockTools runtime ABI bridge for read-only local-player and world-entity snapshots.
 - Explicit capability checks that deny world mutation and server execution by default.
 - Host-side unit tests and an in-game Luau smoke-test script.
 
@@ -18,7 +18,7 @@ Independent native LeviLauncher project for Minecraft Bedrock on Android. The go
 Put .lua or .luau scripts in the mod's data/scripts directory to run them using Roblox Luau. Put pure Lua 5.1 scripts in the same folder with the .lua51 extension. Open MSB Runtime in the LeviLauncher mod menu, edit the Luau editor field, and tap Run Luau. Script output is written to Android logcat under MSB-Bedrock.
 
 ## Bedrock player adapter
-The local-player snapshot bridge is optional and requires BedrockTools to be installed with a compatible libBedrockTools.so API. It reads the local player's name, position, and rotation. Without BedrockTools the Luau runtime and local object model still work, but game state is unavailable.
+The world adapter is optional and requires BedrockTools to be installed with a compatible libBedrockTools.so API. It reads the local player's name, position, and rotation, and refreshes a capped list of loaded actors every 20 ticks. Luau sees read-only snapshots through Players:GetPlayers() and workspace:GetChildren(). Without BedrockTools the Luau runtime and local object model still work, but live game state is unavailable.
 
 ## Multiplayer safety
 This build does not pretend client-side code is server-authoritative. It grants local script execution, local-player reads, and client visuals. World mutation, remote server execution, and admin privileges are denied until a separately installed trusted server component and authenticated protocol exist. See docs/API_STATUS.md.
