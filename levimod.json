@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "msb-bedrock",
+  "version": "0.1.0",
+  "minecraft_versions": ["1.26.6X.X"],
+  "info": {
+    "name": "MSB Bedrock",
+    "author": "MSB Bedrock contributors",
+    "description": "Sandboxed Luau scripting runtime for Minecraft Bedrock on LeviLauncher.",
+    "homepage_url": "https://github.com/sfdgdrfsrf/Msb-bedrack-port",
+    "tags": ["Scripting", "Luau", "Developer"]
+  },
+  "release_assets": {
+    "include": ["*.levipack", "*.so"],
+    "labels": {
+      "MSBBedrock.levipack": "LeviPack",
+      "libMSBBedrock.so": "Native library"
+    }
+  }
+}
