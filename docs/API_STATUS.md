@@ -19,6 +19,10 @@ A meaningful compatibility target requires explicit versioning and conformance t
 - Networking/security: RemoteEvent/RemoteFunction mapped to authenticated server requests, per-player ACLs and rate limits.
 - Bedrock mapping: blocks, dimensions, entities, inventory, effects, commands, UI, world lifecycle, persistence and version-specific adapters.
 
+## Local-world mutation foundation
+
+`src/bedrock/LocalWorldAuthority.*` defines a fail-closed interface for local-world block updates, entity spawning, and local-player teleportation. It requires an explicit owned-world authorization flag and a version-matched `LocalWorldBackend`. The current BedrockTools adapter does not expose verified mutation calls, so no concrete backend is installed yet; these operations correctly report `BackendUnavailable` rather than pretending to change the game. This path does not require BDS once a supported in-process Bedrock API is available. It is local-only and does not grant authority over remote multiplayer worlds.
+
 ## Server execution
 The separate `server/` module provides a transport-independent HMAC-SHA256 request verifier, timestamp freshness checks, nonce replay protection, payload caps, constant-time MAC comparison and a strict action allowlist. It is not a network daemon or Bedrock Dedicated Server plugin. The LeviLauncher client continues to deny remote server execution and world mutation until a trusted server adapter, secure pairing, transport and real server tests exist. See [SERVER_BRIDGE.md](SERVER_BRIDGE.md).
 
