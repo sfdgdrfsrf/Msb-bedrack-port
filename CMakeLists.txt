@@ -24,7 +24,7 @@ set(LUAU_BUILD_WEB OFF CACHE BOOL "" FORCE)
 set(LUAU_BUILD_SHARED OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(luau
     GIT_REPOSITORY https://github.com/luau-lang/luau.git
-    GIT_TAG master
+    GIT_TAG 0.748
 )
 FetchContent_MakeAvailable(preloader luau)
 
