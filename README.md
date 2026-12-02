@@ -6,7 +6,8 @@ Independent native LeviLauncher project for Minecraft Bedrock on Android. The go
 
 ## Included
 - Native LeviLauncher lifecycle and ARM64 packaging.
-- Roblox Luau VM/compiler.
+- Roblox Luau VM/compiler for .lua and .luau scripts.
+- Optional legacy PUC Lua 5.1 interpreter for .lua51 scripts.
 - Initial Roblox-style API subset: Vector3, CFrame, Color3, Instance, Workspace, Players, and game:GetService.
 - In-game editor through the LeviLauncher mod menu's text configuration and a Run Luau overlay button.
 - Optional BedrockTools runtime ABI bridge for read-only local-player snapshots.
@@ -14,7 +15,7 @@ Independent native LeviLauncher project for Minecraft Bedrock on Android. The go
 - Host-side unit tests and an in-game Luau smoke-test script.
 
 ## Scripts
-Put .lua or .luau scripts in the mod's data/scripts directory. Both extensions use the Luau VM. Open MSB Runtime in the LeviLauncher mod menu, edit the Luau editor field, and tap Run Luau. Script output is written to Android logcat under MSB-Bedrock.
+Put .lua or .luau scripts in the mod's data/scripts directory to run them using Roblox Luau. Put pure Lua 5.1 scripts in the same folder with the .lua51 extension. Open MSB Runtime in the LeviLauncher mod menu, edit the Luau editor field, and tap Run Luau. Script output is written to Android logcat under MSB-Bedrock.
 
 ## Bedrock player adapter
 The local-player snapshot bridge is optional and requires BedrockTools to be installed with a compatible libBedrockTools.so API. It reads the local player's name, position, and rotation. Without BedrockTools the Luau runtime and local object model still work, but game state is unavailable.
@@ -23,7 +24,7 @@ The local-player snapshot bridge is optional and requires BedrockTools to be ins
 This build does not pretend client-side code is server-authoritative. It grants local script execution, local-player reads, and client visuals. World mutation, remote server execution, and admin privileges are denied until a separately installed trusted server component and authenticated protocol exist. See docs/API_STATUS.md.
 
 ## Cobalt and CC:Tweaked
-Cobalt is a Java implementation of Lua 5.2-ish, not a native Android C++ library. It is useful as a reference for sandbox/event design but cannot be linked into this native mod directly. This build uses Roblox's native Luau runtime. CC:Tweaked is also an architectural reference; its source is not copied.
+Cobalt is a Java implementation of Lua 5.2-ish, not a native Android C++ library. It is useful as a reference for sandbox/event design but cannot be linked into this native mod directly. This project embeds native Roblox Luau and a separate legacy Lua 5.1 runtime. CC:Tweaked is an architectural reference; its source is not copied.
 
 ## Build
 GitHub Actions runs host unit tests and builds arm64-v8a with Android NDK r28c. The Android job uploads MSBBedrock.levipack on success. A successful CI build does not replace an on-device LeviLauncher/Minecraft test.
