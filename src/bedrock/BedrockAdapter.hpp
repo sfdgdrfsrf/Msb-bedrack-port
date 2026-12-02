@@ -1,5 +1,6 @@
 #pragma once
 #include "roblox/RobloxApi.hpp"
+#include <mutex>
 #include <string>
 #include <vector>
 namespace msb::bedrock {
@@ -12,6 +13,7 @@ public:
  std::vector<rbx::EntityData> worldEntities() const;
 private:
  void update(void* player);
+ mutable std::mutex mMutex;
  PlayerSnapshot mSnapshot;
  std::vector<rbx::EntityData> mEntities;
  const void* mApi{};
