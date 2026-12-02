@@ -1,27 +1,26 @@
-# Roblox API compatibility status
+# API and engine compatibility status
 
-This is a compatibility layer, not Roblox's proprietary engine. Scripts execute locally in Luau and can use the subset listed below.
+This is an independent Bedrock/LeviLauncher implementation, not a drop-in Roblox engine and not yet a complete JDR's MSB port.
 
-## Implemented
-- Roblox Luau compiler and VM for .lua and .luau.
-- Separate legacy PUC Lua 5.1 runtime for .lua51 scripts, with filesystem/process/package/debug libraries removed, 32 MiB memory limit, and instruction budget.
-- Luau VM has a 64 MiB memory cap and a safepoint execution budget.
-- Vector3 construction, arithmetic, magnitude, unit, dot, cross, lerp, zero/one and axis constants.
-- CFrame construction, Position, LookVector, Angles/fromEulerAnglesXYZ, and basic translation/rotation composition. This is not full Roblox rotation/matrix math.
-- Color3.new and Color3.fromRGB.
-- Instance.new, Name, ClassName, Parent, Children, IsA, FindFirstChild, GetChildren, Destroy.
-- game:GetService for Workspace and Players; Players:GetPlayers.
-- Optional BedrockTools ABI bridge for local-player snapshots and a capped list of nearby/current world actors (name, player flag, position, rotation), refreshed every 20 ticks.
-- Mod-menu text editor configuration, on-screen Run Luau button, logcat output, and a one-line HUD status message.
+## Implemented subset
+- Luau VM/compiler and isolated script execution.
+- Basic Vector3, CFrame, Color3, Instance, Workspace, Players, and game:GetService.
+- Read-only snapshots for local player and loaded actors when BedrockTools is available.
+- Local script/editor execution and logcat output.
 
-## Not yet implemented
-- Full Roblox DataModel semantics, RunService, task scheduler, signals/events, physics, TweenService, UserInputService, animations, Humanoid movement, remotes, all entity types/properties, block modification, or server scripts.
-- Full CFrame transform math, Vector2/UDim2/Enum and all other Roblox datatypes.
-- Persistent script VMs and callbacks. Current scripts execute to completion in isolated VMs.
-- A Bedrock dedicated-server adapter. BedrockTools' exposed ABI is a client API; entity snapshots are read-only.
+## Missing Roblox compatibility
+A meaningful compatibility target requires explicit versioning and conformance tests. Major missing areas include:
 
-## Multiplayer security
-The permission manager grants local script execution, local-player reads, world snapshots, and client visuals only. World mutation, server execution, and admin capabilities are denied. A trusted server-side companion and authenticated protocol are required before those permissions can be granted. Client-side checks do not secure a server.
+- Datatypes: Vector2, Vector2int16, Vector3int16, full matrix/quaternion CFrame, ColorSequence, NumberRange, NumberSequence, Ray, Rect, Region3, UDim, UDim2, BrickColor, Enum, Axes, Faces, PhysicalProperties, TweenInfo.
+- Object model and services: complete Instance lifecycle, ancestry/events, attributes, tags, CollectionService, ReplicatedStorage, ServerStorage, StarterPlayer, Lighting, SoundService, RunService, UserInputService, ContextActionService, HttpService, DataStoreService, MarketplaceService and more.
+- Events and scheduling: RBXScriptSignal/RBXScriptConnection, task.spawn/defer/delay/wait, Heartbeat/Stepped/RenderStepped, cancellation and persistent VM lifetime.
+- Parts/physics: BasePart properties, assemblies, collision/query, raycasts, overlap queries, constraints, joints, humanoid states, character controllers, forces, replication and deterministic server simulation.
+- Humanoids/characters: Humanoid, Animator, AnimationTrack, Players.Character lifecycle, movement, health, tools, accessories and rig support.
+- Networking/security: RemoteEvent/RemoteFunction mapped to authenticated server requests, per-player ACLs and rate limits.
+- Bedrock mapping: blocks, dimensions, entities, inventory, effects, commands, UI, world lifecycle, persistence and version-specific adapters.
 
-## Runtime validation
-GitHub Actions runs host-side Vector3 tests and builds the ARM64 native library and LeviPack. It cannot launch Minecraft or LeviLauncher on a remote runner. Run tests/roblox_api_smoke.luau in game and verify the MSB-Bedrock log and the adapter status. Physical-device validation is still required.
+## Server execution
+The separate `server/` module provides a transport-independent HMAC-SHA256 request verifier, timestamp freshness checks, nonce replay protection, payload caps, constant-time MAC comparison and a strict action allowlist. It is not a network daemon or Bedrock Dedicated Server plugin. The LeviLauncher client continues to deny remote server execution and world mutation until a trusted server adapter, secure pairing, transport and real server tests exist. See [SERVER_BRIDGE.md](SERVER_BRIDGE.md).
+
+## Complete port status
+A complete Roblox engine port is not a realistic single-mod patch: Roblox's engine, replication, physics, rendering, asset pipeline and service runtime are proprietary and differ fundamentally from Minecraft Bedrock. A complete JDR's MSB port also requires the original implementation's full source/API behavior and compatibility tests. This repository can pursue a broad compatibility layer, but must not label it complete until it passes a published conformance suite.
