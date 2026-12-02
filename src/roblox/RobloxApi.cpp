@@ -123,7 +123,7 @@ int instanceClone(lua_State*L){
    }
    lua_pop(L,1);
   }
-  lua_newtable(L);int kids=lua_gettop(L);lua_getfield(L,src,"Children");if(lua_istable(L,-1)){for(int i=1;i<=512;i++){lua_rawgeti(L,-1,i);if(lua_isnil(L,-1)){lua_pop(L,1);break;}clone(clone,-1,depth+1);lua_rawseti(L,kids,i);lua_pop(L,1);}}lua_pop(L,1);
+  lua_newtable(L);int kids=lua_gettop(L);lua_getfield(L,src,"Children");if(lua_istable(L,-1)){for(int i=1;i<=512;i++){lua_rawgeti(L,-1,i);if(lua_isnil(L,-1)){lua_pop(L,1);break;}self(self,-1,depth+1);lua_rawseti(L,kids,i);lua_pop(L,1);}}lua_pop(L,1);
   lua_pushvalue(L,kids);lua_setfield(L,dst,"Children");lua_pop(L,1);luaL_getmetatable(L,"MSB.Instance");lua_setmetatable(L,dst);
  };
  clone(clone,1,0);return 1;
