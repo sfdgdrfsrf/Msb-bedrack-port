@@ -48,9 +48,7 @@ int instanceIndex(lua_State*L){lua_getfield(L,LUA_REGISTRYINDEX,"MSB.InstanceMet
 int instanceNewIndex(lua_State*L){
  const char*k=luaL_checkstring(L,2);
  if(std::string(k)=="Parent"){
-  lua_getfield(L,1,"Parent");lua_getfield(L,-1,"Children");
-  if(lua_istable(L,-1)){for(int i=1;i<512;i++){lua_rawgeti(L,-1,i);bool nil=lua_isnil(L,-1);lua_pop(L,1);if(nil)break;}}
-  lua_pop(L,2);lua_pushvalue(L,3);lua_setfield(L,1,"Parent");
+  lua_pushstring(L,"Parent");lua_pushvalue(L,3);lua_rawset(L,1);
   if(lua_istable(L,3)){lua_getfield(L,3,"Children");if(lua_istable(L,-1)){int slot=1;for(;slot<512;slot++){lua_rawgeti(L,-1,slot);bool nil=lua_isnil(L,-1);lua_pop(L,1);if(nil)break;}lua_pushvalue(L,1);lua_rawseti(L,-2,slot);}lua_pop(L,1);}return 0;
  }
  lua_pushvalue(L,2);lua_pushvalue(L,3);lua_rawset(L,1);return 0;
