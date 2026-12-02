@@ -40,12 +40,39 @@ FetchContent_Declare(bedrocktools_sdk
     GIT_REPOSITORY https://github.com/QYCottage/BedrockTools.git
     GIT_TAG main
 )
+FetchContent_Declare(lua51
+    URL https://www.lua.org/ftp/lua-5.1.5.tar.gz
+)
 FetchContent_GetProperties(bedrocktools_sdk)
 if(NOT bedrocktools_sdk_POPULATED)
     FetchContent_Populate(bedrocktools_sdk)
 endif()
+FetchContent_GetProperties(lua51)
+if(NOT lua51_POPULATED)
+    FetchContent_Populate(lua51)
+endif()
 
 FetchContent_MakeAvailable(preloader luau)
+
+set(LUA51_DIR ${lua51_SOURCE_DIR}/src)
+add_library(msb_lua51 STATIC
+    ${LUA51_DIR}/lapi.c ${LUA51_DIR}/lcode.c ${LUA51_DIR}/ldebug.c
+    ${LUA51_DIR}/ldo.c ${LUA51_DIR}/ldump.c ${LUA51_DIR}/lfunc.c
+    ${LUA51_DIR}/lgc.c ${LUA51_DIR}/llex.c ${LUA51_DIR}/lmem.c
+    ${LUA51_DIR}/lobject.c ${LUA51_DIR}/lopcodes.c ${LUA51_DIR}/lparser.c
+    ${LUA51_DIR}/lstate.c ${LUA51_DIR}/lstring.c ${LUA51_DIR}/ltable.c
+    ${LUA51_DIR}/ltm.c ${LUA51_DIR}/lundump.c ${LUA51_DIR}/lvm.c
+    ${LUA51_DIR}/lzio.c ${LUA51_DIR}/lauxlib.c ${LUA51_DIR}/lbaselib.c
+    ${LUA51_DIR}/ldblib.c ${LUA51_DIR}/liolib.c ${LUA51_DIR}/lmathlib.c
+    ${LUA51_DIR}/loslib.c ${LUA51_DIR}/ltablib.c ${LUA51_DIR}/lstrlib.c
+    ${LUA51_DIR}/loadlib.c ${LUA51_DIR}/linit.c
+)
+target_include_directories(msb_lua51 PUBLIC ${LUA51_DIR})
+set_target_properties(msb_lua51 PROPERTIES POSITION_INDEPENDENT_CODE ON)
+add_library(msb_lua51_runner STATIC src/lua51/Lua51Runner.cpp)
+target_include_directories(msb_lua51_runner PRIVATE ${LUA51_DIR} src/lua51)
+target_link_libraries(msb_lua51_runner PRIVATE msb_lua51 android log)
+set_target_properties(msb_lua51_runner PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_library(MSBBedrock SHARED
     src/main.cpp
@@ -59,7 +86,7 @@ target_include_directories(MSBBedrock PRIVATE
     ${bedrocktools_sdk_SOURCE_DIR}/include
 )
 target_link_libraries(MSBBedrock PRIVATE
-    preloader Luau.VM Luau.Compiler android log ${CMAKE_DL_LIBS}
+    preloader Luau.VM Luau.Compiler msb_lua51_runner android log ${CMAKE_DL_LIBS}
 )
 target_compile_options(MSBBedrock PRIVATE
     -fPIC -O2 -ffunction-sections -fdata-sections -fexceptions
