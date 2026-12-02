@@ -5,6 +5,12 @@ option(MSB_HOST_TESTS "Build host-side value type tests without Android SDK" OFF
 if(MSB_HOST_TESTS)
     enable_testing()
     add_executable(msb_value_types_test tests/value_types_test.cpp)
+    add_library(msb_local_world STATIC src/bedrock/LocalWorldAuthority.cpp)
+    target_include_directories(msb_local_world PUBLIC src/bedrock)
+    target_compile_features(msb_local_world PUBLIC cxx_std_17)
+    add_executable(msb_local_world_test tests/local_world_authority_test.cpp)
+    target_link_libraries(msb_local_world_test PRIVATE msb_local_world)
+    add_test(NAME local_world_authority COMMAND msb_local_world_test)
     target_include_directories(msb_value_types_test PRIVATE src)
     target_compile_features(msb_value_types_test PRIVATE cxx_std_20)
     add_test(NAME value_types COMMAND msb_value_types_test)
@@ -55,6 +61,7 @@ add_library(MSBBedrock SHARED
     src/runtime.cpp
     src/roblox/RobloxApi.cpp
     src/bedrock/BedrockAdapter.cpp
+    src/bedrock/LocalWorldAuthority.cpp
     src/security/Permissions.cpp
 )
 target_include_directories(MSBBedrock PRIVATE
