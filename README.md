@@ -11,7 +11,7 @@ Independent native LeviLauncher project for Minecraft Bedrock on Android. The go
 - Initial Roblox-style API subset: Vector3, CFrame, Color3, Instance, Workspace, Players, and game:GetService.
 - In-game editor through the LeviLauncher mod menu's text configuration and a Run Luau overlay button.
 - Optional BedrockTools runtime ABI bridge for read-only local-player and world-entity snapshots.
-- Explicit capability checks that deny world mutation and server execution by default.
+- A separate server-side HMAC-SHA256 request verifier with timestamp, nonce replay protection, payload limits, and an action allowlist (transport/server adapter not yet included).\n- Explicit capability checks that deny world mutation and server execution by default.
 - Host-side unit tests and an in-game Luau smoke-test script.
 
 ## Scripts
@@ -30,4 +30,4 @@ Cobalt is a Java implementation of Lua 5.2-ish, not a native Android C++ library
 GitHub Actions runs host unit tests and builds arm64-v8a with Android NDK r28c. The Android job uploads MSBBedrock.levipack on success. A successful CI build does not replace an on-device LeviLauncher/Minecraft test.
 
 ## Status
-See docs/API_STATUS.md for implemented APIs and limitations. Physical-device testing is still needed for the exact Minecraft and LeviLauncher versions.
+See docs/API_STATUS.md for implemented APIs and limitations, and docs/SERVER_BRIDGE.md for the server-side bridge security boundary. Physical-device testing is still needed for the exact Minecraft and LeviLauncher versions.
