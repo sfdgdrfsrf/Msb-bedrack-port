@@ -3,6 +3,7 @@
 #include <pl/Mod.hpp>
 #include <filesystem>
 #include <mutex>
+#include <string>
 
 namespace msb {
 class Runtime {
@@ -14,7 +15,7 @@ public:
     bool unload(pl::mod::ModContext& context);
 
 private:
-    bool runScripts(pl::mod::ModContext& context);
+    bool runScripts();
     void stopScripts();
     std::filesystem::path mScriptsDir;
     std::string mModId;
