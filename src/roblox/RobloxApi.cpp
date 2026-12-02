@@ -1,4 +1,5 @@
 #include "RobloxApi.hpp"
+#include "ValueTypes.hpp"
 #include <lualib.h>
 #include <string>
 
@@ -32,7 +33,7 @@ int vectorIndex(lua_State* L){
 int vectorAdd(lua_State*L){pushVector(L,readVector(L,1)+readVector(L,2));return 1;}
 int vectorSub(lua_State*L){pushVector(L,readVector(L,1)-readVector(L,2));return 1;}
 int vectorMul(lua_State*L){if(lua_type(L,1)==LUA_TNUMBER)pushVector(L,readVector(L,2)*static_cast<float>(lua_tonumber(L,1)));else pushVector(L,readVector(L,1)*static_cast<float>(luaL_checknumber(L,2)));return 1;}
-int vectorDiv(lua_State*L){float n=static_cast<float>(luaL_checknumber(L,2));if(n==0)return luaL_error(L,"Vector3 division by zero");pushVector(L,readVector(L,1)/n);return 1;}
+int vectorDiv(lua_State*L){float n=static_cast<float>(luaL_checknumber(L,2));if(n==0){luaL_error(L,"Vector3 division by zero");return 0;}pushVector(L,readVector(L,1)/n);return 1;}
 int vectorString(lua_State*L){auto v=readVector(L,1);lua_pushfstring(L,"%.3f, %.3f, %.3f",v.x,v.y,v.z);return 1;}
 
 int cframeAngles(lua_State*L){Vector3 r{static_cast<float>(luaL_optnumber(L,1,0)),static_cast<float>(luaL_optnumber(L,2,0)),static_cast<float>(luaL_optnumber(L,3,0))};lua_createtable(L,0,2);pushVector(L,{});lua_setfield(L,-2,"Position");pushVector(L,r);lua_setfield(L,-2,"Rotation");luaL_getmetatable(L,"MSB.CFrame");lua_setmetatable(L,-2);return 1;}
