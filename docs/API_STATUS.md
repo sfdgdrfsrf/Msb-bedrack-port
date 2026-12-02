@@ -3,7 +3,8 @@
 This is a compatibility layer, not Roblox's proprietary engine. Scripts execute locally in Luau and can use the subset listed below.
 
 ## Implemented
-- Luau compiler and VM.
+- Roblox Luau compiler and VM for .lua and .luau.
+- Separate legacy PUC Lua 5.1 runtime for .lua51 scripts, with filesystem/process/package/debug libraries removed and an instruction budget.
 - Vector3 construction, arithmetic, magnitude, unit, dot, cross, and lerp.
 - CFrame construction, Position, LookVector, and translation composition. This is not full Roblox rotation/matrix math.
 - Color3.new and Color3.fromRGB.
