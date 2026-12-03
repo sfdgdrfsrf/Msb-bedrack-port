@@ -6,7 +6,7 @@ This is an independent Bedrock/LeviLauncher implementation, not a drop-in Roblox
 - Luau VM/compiler and isolated script execution.
 - Basic Vector3, CFrame, Color3, Instance, Workspace, Players, and cached `game:GetService` objects.
 - Instance subset: `new(className, parent)`, `IsA`, `FindFirstChild`, `FindFirstChildOfClass`, `GetChildren`, `GetDescendants`, `GetFullName`, `IsDescendantOf`, `ClearAllChildren`, `Clone`, `Destroy`, and basic attribute access.
-- Read-only snapshots for local player and loaded actors when BedrockTools is available.
+- Read-only snapshots for local player and loaded actors when a compatible BedrockTools v1 runtime is loaded. The adapter uses the public `ApiV1` subscription/signature resolver and the actor-list function typedefs used by BedrockTools' own Tablist module. Optional actor helper signatures are checked before use, and the adapter retries connection at script-run time to tolerate mod load order.
 - Local script/editor execution and logcat output.
 
 ## Missing Roblox compatibility
