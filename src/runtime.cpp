@@ -75,6 +75,8 @@ bool Runtime::load(pl::mod::ModContext&context){
 }
 bool Runtime::runSource(const std::string&source,const std::string&label){
  if(!mPermissions.require(security::Capability::LocalScriptExecution,label))return false;
+ // BedrockTools may load after this mod; retry before each script so load order is harmless.
+ mBedrock.start();
  auto player=mBedrock.localPlayer();auto entities=mBedrock.worldEntities();const bool ok=executeLuau(source,label,player,entities);
  publishConsole(std::string(ok?"OK: ":"ERROR: ")+label+(player.available?" | player adapter active":" | BedrockTools adapter unavailable"));return ok;
 }
