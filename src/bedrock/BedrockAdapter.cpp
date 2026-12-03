@@ -11,6 +11,9 @@
 
 namespace msb::bedrock {
 bool BedrockAdapter::start(){
+ // Keep an existing subscription; start() is also used as a safe reconnect
+ // probe because BedrockTools may load after this mod.
+ if(mApi&&mSubscription)return true;
  auto* api=bedrocktools::api::find();
  if(!bedrocktools::api::compatible(api)||!api->subscribe)return false;
  mApi=api;
@@ -47,8 +50,8 @@ void BedrockAdapter::update(void* raw){
    auto*level=player->level();void*manager=level?level->actorManager():nullptr;
    if(listAddress&&manager){
     auto list=reinterpret_cast<ActorListFn>(listAddress)(manager);
-    auto isPlayer=reinterpret_cast<IsPlayerFn>(playerAddress);
-    auto getName=reinterpret_cast<NameTagFn>(nameAddress);
+    auto isPlayer=playerAddress?reinterpret_cast<IsPlayerFn>(playerAddress):nullptr;
+    auto getName=nameAddress?reinterpret_cast<NameTagFn>(nameAddress):nullptr;
     entities.reserve(std::min<std::size_t>(list.size(),512));
     for(void*rawActor:list){
      if(!rawActor||entities.size()>=512)continue;
